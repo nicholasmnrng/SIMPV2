@@ -1,6 +1,7 @@
+import { shotDir } from "./shots";
 import { expect, test, type Page } from "@playwright/test";
 
-const SHOT_DIR = "../docs/review/T01B/team-leader";
+const SHOT_DIR = `${shotDir("T01B")}/team-leader`;
 const MAIN = "/proyek/spam-zona-timur";
 const ROAD = "/proyek/jalan-mekarwangi-ruas-3";
 
@@ -182,7 +183,7 @@ test.describe("laptop 1366 × 768", () => {
     await page.goto(MAIN);
     await page.getByRole("button", { name: "Detail proyek" }).click();
     await expect(
-      page.getByRole("dialog").getByText("Nilai kontrak"),
+      page.getByRole("dialog").getByText("Nilai pekerjaan"),
     ).toBeVisible();
     await expect(
       page.getByRole("dialog").getByText("Rp5,51\u00a0miliar"),

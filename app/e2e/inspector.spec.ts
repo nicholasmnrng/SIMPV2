@@ -1,6 +1,7 @@
+import { shotDir } from "./shots";
 import { expect, test, type Page } from "@playwright/test";
 
-const SHOT_DIR = "../docs/review/T01B";
+const SHOT_DIR = shotDir("T01B");
 const SLUG = "spam-zona-timur";
 const HOME = `/proyek/${SLUG}/inspector`;
 const TODAY_FORM = `${HOME}/laporan/2026-12-22`;

@@ -1,9 +1,10 @@
+import { shotDir } from "./shots";
 import { expect, test, type Page } from "@playwright/test";
 
 /** T01B-R1: perubahan terarah. Screenshot hanya bagian yang berubah. */
 const SLUG = "spam-zona-timur";
 const HOME = `/proyek/${SLUG}/inspector`;
-const SHOT_DIR = "../docs/review/T01B-R1";
+const SHOT_DIR = shotDir("T01B-R1");
 
 async function newDraftWithItem(page: Page) {
   await page.goto(HOME);

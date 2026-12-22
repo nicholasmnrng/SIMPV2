@@ -1,3 +1,4 @@
+import { shotDir } from "./shots";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
@@ -7,7 +8,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const SLUG = "spam-zona-timur";
 const HOME = `/proyek/${SLUG}/inspector`;
 const FORM = `${HOME}/laporan/2026-12-22`;
-const SHOT_DIR = "../docs/review/T01B-R1";
+const SHOT_DIR = shotDir("T01B-R1");
 
 const box = async (l: Locator) => {
   const b = await l.boundingBox();

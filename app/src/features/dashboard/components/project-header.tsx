@@ -13,7 +13,21 @@ import {
   formatDateShortYear,
   formatRupiahCompact,
 } from "@/lib/format";
+import { officialValue, TOTAL_DP } from "@/features/rab/calc";
+import { findRabProject } from "@/features/rab/data";
 import { ProjectSwitcher, type ProjectOption } from "./project-switcher";
+
+/**
+ * Nilai kontrak resmi (sesuai dokumen, termasuk pajak) dari data kontrak RAB
+ * bersama, dalam rupiah. Undefined bila proyek tidak punya RAB; null bila
+ * belum ditetapkan.
+ */
+function officialContractRupiah(slug: string): number | null | undefined {
+  const p = findRabProject(slug);
+  if (!p) return undefined;
+  const v = officialValue(p.contract);
+  return v == null ? null : Number(v / 10n ** BigInt(TOTAL_DP - 2)) / 100;
+}
 
 interface ProjectHeaderProps {
   model: DashboardModel;
@@ -34,8 +48,14 @@ export function ProjectHeader({ model, projects }: ProjectHeaderProps) {
       "Durasi",
       `${model.durationWeeks} minggu (${model.remaining.totalDays} hari)`,
     ],
-    ["Nilai kontrak", formatRupiahCompact(model.contractValue)],
+    ["Nilai pekerjaan", formatRupiahCompact(model.contractValue)],
   ];
+  const official = officialContractRupiah(model.slug);
+  if (official !== undefined)
+    details.push([
+      "Nilai kontrak",
+      official == null ? "Belum ditetapkan" : formatRupiahCompact(official),
+    ]);
 
   return (
     <div className="flex flex-col gap-1">

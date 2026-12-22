@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isDraftProject } from "@/features/rab/data";
 import { ROLE_LABEL, roleFromPath, type SimRole } from "./nav-config";
 
 /** Pemilih peran simulasi. Peran ditentukan oleh URL sehingga dapat dibagikan dan dimuat ulang. */
@@ -17,7 +18,8 @@ export function RoleSwitcher() {
   const pathname = usePathname();
   const router = useRouter();
   const role = roleFromPath(pathname);
-  if (!params.slug) return null;
+  // Proyek draf belum memiliki Inspector; peran tetap Team Leader.
+  if (!params.slug || isDraftProject(params.slug)) return null;
   const slug = params.slug;
 
   return (

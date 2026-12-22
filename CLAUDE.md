@@ -9,3 +9,8 @@ Proyek baru, database kosong, Vercel + Supabase, PWA. Rilis A saja. Folder app/ 
 - Jalankan tes relevan dan pemeriksaan akhir. Simpan log panjang lokal, tampilkan ringkasan dan potongan error pertama yang relevan. Jangan ulangi percobaan identik. Jangan memangkas validasi demi token.
 - Kerjakan satu tahap. Rencana maksimal 3 butir. Jawaban akhir sekitar 150 kata, tanpa menyalin kode atau diff kecuali diminta. Catat hasil singkat di docs/history/Txx.md dan timpa PROGRESS.md dengan status terkini, hambatan, file kunci serta tahap berikut (maksimal 12 baris). Jangan baca semua arsip.
 - Bahasa Indonesia natural. Gunakan data sintetis. Jangan mengklaim lulus bila tes belum berjalan. Hentikan setelah tahap yang diminta.
+
+## Konvensi teknis (lanjutan sesi)
+- Status, keputusan dan pending terbaru ada di docs/PROGRESS.md; detail per tahap di docs/history/.
+- E2E: build segar port 3100. Screenshot review hanya ditulis bila `REVIEW_STAGE=<tahap>` (app/e2e/shots.ts); tahap lama tidak ditimpa.
+- Shell: `node -e` diblokir; gunakan file skrip di scratchpad. Hapus tsconfig.tsbuildinfo bila typecheck tampak usang.
