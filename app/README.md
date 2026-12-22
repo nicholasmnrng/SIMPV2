@@ -34,3 +34,13 @@ npm run start          # jalankan hasil build di http://localhost:3000
 ```
 
 Hentikan server dengan `Ctrl+C`.
+
+## Uji browser (Playwright)
+
+```powershell
+npx playwright install chromium   # sekali, mengunduh browser uji
+npm run test:e2e                  # memakai dev server port 3000 (dijalankan otomatis bila belum aktif)
+npm run icons                     # membuat ulang ikon PWA dari src/app/icon.svg
+```
+
+Screenshot review tersimpan di `docs/review/T01A/`. Prototipe T01A memakai data simulasi di `src/features/projects/sim-data.ts`; buka http://localhost:3000 (dialihkan ke dashboard proyek pertama).

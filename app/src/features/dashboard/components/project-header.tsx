@@ -1,0 +1,89 @@
+"use client";
+
+import { FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import type { DashboardModel } from "@/features/dashboard/build-dashboard";
+import {
+  formatDateLong,
+  formatDateShortYear,
+  formatRupiahCompact,
+} from "@/lib/format";
+import { ProjectSwitcher, type ProjectOption } from "./project-switcher";
+
+interface ProjectHeaderProps {
+  model: DashboardModel;
+  projects: readonly ProjectOption[];
+}
+
+/** Baris proyek dan periode, hanya sekali di halaman. Metadata kontrak di Detail proyek. */
+export function ProjectHeader({ model, projects }: ProjectHeaderProps) {
+  const details: [string, string][] = [
+    ["Kode", model.code],
+    ["Lokasi", model.location],
+    ["Penyedia jasa", model.contractor],
+    [
+      "Masa pelaksanaan",
+      `${formatDateLong(model.startDate)} – ${formatDateLong(model.endDate)}`,
+    ],
+    [
+      "Durasi",
+      `${model.durationWeeks} minggu (${model.remaining.totalDays} hari)`,
+    ],
+    ["Nilai kontrak", formatRupiahCompact(model.contractValue)],
+  ];
+
+  return (
+    <div className="flex flex-col gap-1">
+      <ProjectSwitcher projects={projects} current={model.slug} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted-foreground">
+        <span>{model.code}</span>
+        <span aria-hidden className="hidden sm:inline">
+          •
+        </span>
+        <span>
+          Data per{" "}
+          <span className="font-medium text-foreground">
+            {formatDateShortYear(model.referenceDate)}
+          </span>
+        </span>
+        <span aria-hidden className="hidden sm:inline">
+          •
+        </span>
+        <span className="hidden sm:inline">
+          Minggu ke-{model.remaining.currentWeek}
+        </span>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-my-1 h-7 gap-1.5 px-2 text-[13px] text-primary"
+            >
+              <FileText aria-hidden />
+              Detail proyek
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="w-[22rem] max-w-[calc(100vw-2rem)]"
+          >
+            <p className="mb-2 text-sm font-semibold">Detail proyek</p>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+              {details.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </PopoverContent>
+        </Popover>
+      </div>
+    </div>
+  );
+}
