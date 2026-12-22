@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { isDraftProject } from "@/features/rab/data";
 import { InfoPopover } from "@/components/ui/info-popover";
 import { Panel } from "@/components/ui/panel";
 import { buildDashboard } from "@/features/dashboard/build-dashboard";
@@ -35,7 +36,11 @@ export default async function ProjectDashboardPage({
 }: PageProps<"/proyek/[slug]">) {
   const { slug } = await params;
   const project = findProject(slug);
-  if (!project) notFound();
+  if (!project) {
+    // Proyek draf belum aktif: belum ada dashboard, arahkan ke penyusunan RAB.
+    if (isDraftProject(slug)) redirect(`/proyek/${slug}/rab`);
+    notFound();
+  }
   const model = buildDashboard(project, SIM_REFERENCE_DATE);
   const options = SIM_PROJECTS.map(({ slug: s, code, name }) => ({
     slug: s,

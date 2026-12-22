@@ -29,7 +29,12 @@ export interface NavItem {
 /** Menu Team Leader sesuai PRD bagian 02. */
 export const PROJECT_NAV: readonly NavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, segment: "" },
-  { label: "RAB & Jadwal", icon: FileSpreadsheet, segment: null },
+  {
+    label: "RAB & Jadwal",
+    icon: FileSpreadsheet,
+    segment: "/rab",
+    prefix: true,
+  },
   { label: "Laporan", icon: ClipboardList, segment: null },
   { label: "Dokumentasi", icon: Images, segment: null },
   { label: "Pengaturan", icon: Settings, segment: null },
@@ -78,5 +83,6 @@ export function pageTitle(pathname: string): string {
   if (/\/inspector\/profil$/.test(pathname)) return "Profil";
   if (/\/inspector$/.test(pathname)) return "Beranda Inspector";
   if (/\/periksa\//.test(pathname)) return "Periksa laporan";
+  if (/\/rab$/.test(pathname)) return "RAB & Jadwal";
   return "Dashboard proyek";
 }
