@@ -19,6 +19,32 @@ export const SIM_PROJECTS: readonly SimProject[] = [
     durationWeeks: 30,
     closedWeek: 23,
     approvedThrough: "2026-12-19",
+    team: { pic: "Dimas Pratama", members: ["Sari Wulandari"] },
+    dailyHistory: [
+      {
+        date: "2026-12-18",
+        status: "disetujui",
+        submittedAt: "2026-12-18T17:05:00+07:00",
+      },
+      {
+        date: "2026-12-19",
+        status: "disetujui",
+        submittedAt: "2026-12-19T16:50:00+07:00",
+      },
+      {
+        date: "2026-12-20",
+        status: "menunggu-persetujuan",
+        submittedAt: "2026-12-21T08:20:00+07:00",
+        contributors: ["Sari Wulandari"],
+      },
+      {
+        date: "2026-12-21",
+        status: "perlu-revisi",
+        submittedAt: "2026-12-21T17:30:00+07:00",
+        revisionNote:
+          "Volume sambungan rumah C.4 tidak sesuai jumlah foto. Periksa kembali RW 05 dan lengkapi foto meteran.",
+      },
+    ],
     items: [
       {
         group: "A. Pekerjaan Persiapan",
@@ -179,39 +205,6 @@ export const SIM_PROJECTS: readonly SimProject[] = [
     ],
     queue: [
       {
-        id: "lh-170",
-        kind: "harian",
-        number: "LH-170",
-        date: "2026-12-22",
-        author: "Dimas Pratama",
-        authorRole: "Inspector PIC",
-        status: "menunggu-persetujuan",
-        submittedAt: "2026-12-22T16:40:00+07:00",
-        summary: "Galian, pipa OD 150 dan sambungan rumah • 9 foto",
-      },
-      {
-        id: "lh-168",
-        kind: "harian",
-        number: "LH-168",
-        date: "2026-12-20",
-        author: "Sari Wulandari",
-        authorRole: "Inspector",
-        status: "menunggu-persetujuan",
-        submittedAt: "2026-12-21T08:20:00+07:00",
-        summary: "Urugan kembali dan pengembalian aspal • 7 foto",
-      },
-      {
-        id: "lh-169",
-        kind: "harian",
-        number: "LH-169",
-        date: "2026-12-21",
-        author: "Dimas Pratama",
-        authorRole: "Inspector PIC",
-        status: "revisi-dikirim-ulang",
-        submittedAt: "2026-12-22T09:15:00+07:00",
-        summary: "Volume urugan kembali diperbaiki sesuai catatan",
-      },
-      {
         id: "m-24",
         kind: "mingguan",
         number: "M-24",
@@ -269,6 +262,19 @@ export const SIM_PROJECTS: readonly SimProject[] = [
     durationWeeks: 20,
     closedWeek: 15,
     approvedThrough: "2026-12-21",
+    team: { pic: "Raka Saputra", members: ["Nur Aini"] },
+    dailyHistory: [
+      {
+        date: "2026-12-19",
+        status: "disetujui",
+        submittedAt: "2026-12-19T16:30:00+07:00",
+      },
+      {
+        date: "2026-12-21",
+        status: "disetujui",
+        submittedAt: "2026-12-21T16:45:00+07:00",
+      },
+    ],
     items: [
       {
         group: "A. Pekerjaan Persiapan dan Bongkaran",
@@ -439,6 +445,24 @@ export const SIM_PROJECTS: readonly SimProject[] = [
     durationWeeks: 12,
     closedWeek: 0,
     approvedThrough: "2026-12-21",
+    team: { pic: "Yoga Firmansyah", members: [] },
+    dailyHistory: [
+      {
+        date: "2026-12-20",
+        status: "disetujui",
+        submittedAt: "2026-12-20T16:10:00+07:00",
+      },
+      {
+        date: "2026-12-21",
+        status: "disetujui",
+        submittedAt: "2026-12-21T16:20:00+07:00",
+      },
+      {
+        date: "2026-12-22",
+        status: "menunggu-persetujuan",
+        submittedAt: "2026-12-22T17:10:00+07:00",
+      },
+    ],
     items: [
       {
         group: "A. Pekerjaan Persiapan",
@@ -520,17 +544,6 @@ export const SIM_PROJECTS: readonly SimProject[] = [
       },
     ],
     queue: [
-      {
-        id: "lh-016",
-        kind: "harian",
-        number: "LH-016",
-        date: "2026-12-22",
-        author: "Yoga Firmansyah",
-        authorRole: "Inspector PIC",
-        status: "menunggu-persetujuan",
-        submittedAt: "2026-12-22T17:10:00+07:00",
-        summary: "Galian badan jalan dan saluran U-ditch • 6 foto",
-      },
       {
         id: "m-02",
         kind: "mingguan",

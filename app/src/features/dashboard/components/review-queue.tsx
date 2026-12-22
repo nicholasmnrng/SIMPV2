@@ -7,7 +7,9 @@ import {
   History,
   Hourglass,
   Stamp,
+  TriangleAlert,
 } from "lucide-react";
+import Link from "next/link";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -48,7 +50,13 @@ const timeFmt = new Intl.DateTimeFormat("id-ID", {
 /** Jumlah item yang tampil sebelum "Lihat semua". */
 export const QUEUE_PREVIEW = 3;
 
-export function ReviewQueue({ entries }: { entries: readonly QueueEntry[] }) {
+export function ReviewQueue({
+  entries,
+  slug,
+}: {
+  entries: readonly QueueEntry[];
+  slug: string;
+}) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   const visible = expanded ? entries : entries.slice(0, QUEUE_PREVIEW);
@@ -73,8 +81,16 @@ export function ReviewQueue({ entries }: { entries: readonly QueueEntry[] }) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <p className="text-sm leading-5 font-semibold">
-                    {e.kind === "harian" ? "Harian" : "Mingguan"}{" "}
-                    <span>{e.number}</span>
+                    {e.kind === "harian" ? (
+                      <Link
+                        href={`/proyek/${slug}/periksa/${e.date}`}
+                        className="underline-offset-4 hover:text-primary hover:underline"
+                      >
+                        Harian {e.number}
+                      </Link>
+                    ) : (
+                      <>Mingguan {e.number}</>
+                    )}
                     <span className="font-normal text-muted-foreground">
                       {" "}
                       • {period}
@@ -84,6 +100,20 @@ export function ReviewQueue({ entries }: { entries: readonly QueueEntry[] }) {
                     {s.label}
                   </StatusBadge>
                 </div>
+                {e.pendingDaily?.length ? (
+                  <p className="mt-0.5 flex items-start gap-1 text-[13px] leading-5 text-warning">
+                    <TriangleAlert
+                      aria-hidden
+                      className="mt-0.5 size-3.5 shrink-0"
+                    />
+                    <span>
+                      Prasyarat belum lengkap:{" "}
+                      {e.pendingDaily.length === 1
+                        ? `harian ${e.pendingDaily[0]} belum disetujui`
+                        : `${e.pendingDaily.length} laporan harian belum disetujui (${e.pendingDaily.join(", ")})`}
+                    </span>
+                  </p>
+                ) : null}
                 <p className="mt-0.5 truncate text-[13px] leading-5 text-muted-foreground">
                   {e.author} • dikirim{" "}
                   {formatDateShort(e.submittedAt.slice(0, 10))},{" "}

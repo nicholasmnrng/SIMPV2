@@ -20,10 +20,16 @@ export interface ProjectOption {
 interface ProjectSwitcherProps {
   projects: readonly ProjectOption[];
   current: string;
+  /** Sub-path yang dipertahankan saat berganti proyek, mis. "/inspector". */
+  pathSuffix?: string;
 }
 
 /** Satu-satunya pemilih proyek di halaman. Nama panjang dibungkus, tidak dipotong. */
-export function ProjectSwitcher({ projects, current }: ProjectSwitcherProps) {
+export function ProjectSwitcher({
+  projects,
+  current,
+  pathSuffix = "",
+}: ProjectSwitcherProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -31,7 +37,7 @@ export function ProjectSwitcher({ projects, current }: ProjectSwitcherProps) {
     <Select
       value={current}
       onValueChange={(slug) =>
-        startTransition(() => router.push(`/proyek/${slug}`))
+        startTransition(() => router.push(`/proyek/${slug}${pathSuffix}`))
       }
     >
       <SelectTrigger

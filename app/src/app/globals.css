@@ -122,7 +122,13 @@
   html {
     @apply font-sans;
     font-feature-settings: "cv05", "cv08";
+    /* Fokus keyboard dan scrollIntoView tidak berhenti di bawah header sticky. */
+    scroll-padding-top: 4.5rem;
     -webkit-text-size-adjust: 100%;
+  }
+  /* Ruang untuk action bar sticky / navigasi bawah HP. */
+  html:has([data-sticky-bottom]) {
+    scroll-padding-bottom: 6rem;
   }
   body {
     @apply bg-background text-foreground;

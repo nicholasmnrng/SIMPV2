@@ -1,10 +1,9 @@
 # Catatan pengerjaan SIMP 2.0
 
-Status terkini • T01A-R1 lulus pemeriksaan otomatis (2026-12-22), menunggu review visual. Detail: docs/history/T01A.md. T00 di-commit (4740449); T01A dan R1 belum di-commit.
-- R1: Inter lokal, header ringkas + Detail proyek, KPI sejajar (subgrid), Kurva S 300 px utuh di 1366 × 768, antrean dan pekerjaan terlambat maksimal 3 + perluas, urutan HP sesuai, placeholder foto netral, keterangan validasi tertunda, ambang konfigurabel.
-- Hasil: lint, typecheck, format:check, Vitest 34/34, Playwright 15/15 (360, 390, 768, 1366, zoom 200%, keyboard), build lulus. Screenshot: docs/review/T01A-R1/.
-- Hambatan: dev server lama di port 3000 (PID 12088) tidak dapat dihentikan dari sesi karena allowlist shell; e2e memakai build segar di port 3100.
-- Belum diuji: jaringan terputus, perangkat nyata/instalasi PWA, foto konstruksi asli (belum ada sumber berizin).
-- File kunci: app/src/config/dashboard-thresholds.ts, app/src/features/dashboard/, app/src/app/fonts/, app/e2e/dashboard.spec.ts.
-- Perlu konfirmasi: nilai ambang (−5 poin proyek, 5 poin item) dan arah visual sebelum T01B.
-- Tahap berikut: T01B setelah review visual.
+Status terkini • T01B-R1 selesai dan lulus pemeriksaan otomatis (2026-12-22), menunggu review. Detail: docs/history/T01B.md. Commit terakhir 6ee42bd; T01B dan R1 belum di-commit.
+- R1: jabatan sesuai template Excel, sisa setelah hari ini live (total per item), Dicatat oleh otomatis dari pengguna aktif, istilah disederhanakan, prasyarat mingguan di antrean, scroll-padding untuk fokus di bawah header/action bar.
+- Hasil: lint, typecheck, format:check, Vitest 58/58, build, Playwright 32/32 (360, 390, 768, 1366; sticky, keyboard, fokus). Screenshot: docs/review/T01B-R1/.
+- Pending: (1) persetujuan harian → progres sementara/Kurva S menunggu mesin perhitungan; (2) database — data laporan masih localStorage simulasi; (3) upload foto nyata ke storage — kini hanya thumbnail lokal dan simulasi gagal/coba lagi.
+- Hambatan: dev server lama port 3000 (PID 12088) belum dihentikan; e2e memakai build segar port 3100.
+- File kunci: app/src/config/workforce.ts, app/src/features/reports/, app/src/features/inspector/, app/e2e/layout.spec.ts, app/e2e/r1.spec.ts.
+- Tahap berikut: T01C setelah review T01B-R1.

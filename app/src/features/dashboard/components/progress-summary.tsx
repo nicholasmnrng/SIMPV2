@@ -1,3 +1,5 @@
+"use client";
+
 import { Clock3 } from "lucide-react";
 import type * as React from "react";
 import { DeviationIndicator } from "@/components/ui/deviation-indicator";
@@ -7,7 +9,9 @@ import {
   formatDateLong,
   formatDateShortYear,
   formatPercent,
+  pendingWeeksLabel,
 } from "@/lib/format";
+import { useReviewQueue } from "@/features/reports/queue";
 import { cn } from "@/lib/utils";
 
 /**
@@ -73,8 +77,8 @@ function Target({ value }: { value: number }) {
 }
 
 export function ProgressSummary({ model }: { model: DashboardModel }) {
-  const { official, temporary, remaining, queue, officialLag, thresholds } =
-    model;
+  const { official, temporary, remaining, officialLag, thresholds } = model;
+  const queue = useReviewQueue(model.slug, model.queue);
   const daily = queue.filter((q) => q.kind === "harian").length;
   const weekly = queue.length - daily;
 
@@ -83,7 +87,7 @@ export function ProgressSummary({ model }: { model: DashboardModel }) {
       <Clock3 aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       <span>
         {officialLag.pending.length > 0
-          ? `Validasi ${officialLag.pending.join(", ")} belum disahkan`
+          ? `${pendingWeeksLabel(officialLag.pending)} belum disahkan`
           : `Tertinggal ${officialLag.weeksBehind} minggu dari jadwal pengesahan`}
       </span>
     </span>

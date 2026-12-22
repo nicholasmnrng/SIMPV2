@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const SHOT_DIR = "../docs/review/T01A-R1";
+const SHOT_DIR = "../docs/review/T01B/team-leader";
 const MAIN = "/proyek/spam-zona-timur";
 const ROAD = "/proyek/jalan-mekarwangi-ruas-3";
 
@@ -48,23 +48,22 @@ for (const vp of VIEWPORTS) {
       await expect(switcher).toContainText(
         "Zona Timur Kecamatan Sukamaju Tahap II",
       );
-      await expect(page.getByRole("combobox")).toHaveCount(1);
+      // Pemilih proyek + pemilih peran simulasi.
+      await expect(page.getByRole("combobox")).toHaveCount(2);
 
       const summary = page.getByRole("region", { name: "Ringkasan progres" });
       await expect(summary.getByText("82,02%")).toBeVisible();
       await expect(summary.getByText(/per 13 Desember 2026/)).toBeVisible();
       await expect(summary.getByText("85,80%")).toBeVisible();
       await expect(summary.getByText("\u22126,05\u00a0poin")).toBeVisible();
-      await expect(
-        summary.getByText("Validasi M-24 belum disahkan"),
-      ).toBeVisible();
+      await expect(summary.getByText("Minggu 24 belum disahkan")).toBeVisible();
       await expect(summary.getByText("40", { exact: true })).toBeVisible();
 
-      // Antrean maksimal 3 item + Lihat semua.
+      // Antrean dari state laporan bersama: 1 harian + 1 mingguan.
       const queue = region(page, "Periksa laporan");
-      await expect(queue.getByRole("listitem")).toHaveCount(3);
+      await expect(queue.getByRole("listitem")).toHaveCount(2);
       await expect(
-        queue.getByRole("button", { name: "Lihat semua (4)" }),
+        queue.getByRole("link", { name: "Harian LH-168" }),
       ).toBeVisible();
 
       // Pekerjaan terlambat maksimal 3 + perluas.
@@ -169,7 +168,7 @@ test.describe("laptop 1366 × 768", () => {
     const summary = page.getByRole("region", { name: "Ringkasan progres" });
     await expect(summary.getByText("Belum ada")).toBeVisible();
     await expect(
-      summary.getByText("Validasi M-01, M-02 belum disahkan"),
+      summary.getByText("Minggu 1 dan 2 belum disahkan"),
     ).toBeVisible();
     await expect(page.getByText("Gagal dimuat")).toBeVisible();
     await expectChartRendered(page);
@@ -192,8 +191,10 @@ test.describe("laptop 1366 × 768", () => {
     await page.keyboard.press("Escape");
 
     const queue = region(page, "Periksa laporan");
-    await queue.getByRole("button", { name: "Lihat semua (4)" }).click();
-    await expect(queue.getByRole("listitem")).toHaveCount(4);
+    await expect(queue.getByRole("listitem")).toHaveCount(2);
+    await expect(
+      queue.getByRole("button", { name: /Lihat semua/ }),
+    ).toHaveCount(0);
 
     await page.getByRole("button", { name: "Informasi Kurva S" }).click();
     await expect(

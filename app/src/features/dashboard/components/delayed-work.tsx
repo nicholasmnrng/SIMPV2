@@ -58,7 +58,7 @@ export function DelayedWork({
                 Fisik
               </th>
               <th scope="col" className="px-4 py-2 text-right font-medium">
-                Dampak
+                Dampak ke progres
               </th>
             </tr>
           </thead>
@@ -126,7 +126,7 @@ export function DelayedWork({
                 {formatPercent(d.targetPct)}
               </span>
               <span className="tabular whitespace-nowrap">
-                Dampak{" "}
+                Dampak ke progres{" "}
                 <span className="font-medium text-foreground">
                   {formatPoints(d.projectImpact)}
                 </span>

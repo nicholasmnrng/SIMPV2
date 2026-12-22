@@ -1,8 +1,11 @@
-import { FlaskConical, UserRound } from "lucide-react";
+import { FlaskConical } from "lucide-react";
 import type * as React from "react";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { BottomNav } from "./bottom-nav";
 import { BrandMark } from "./brand-mark";
+import { HeaderTitle } from "./header-title";
 import { MobileNav } from "./mobile-nav";
+import { RoleSwitcher } from "./role-switcher";
 import { SidebarContent } from "./sidebar-content";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -28,24 +31,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               SIMP 2.0
             </span>
           </div>
-          <p className="hidden text-[15px] font-medium text-muted-foreground lg:block">
-            Dashboard proyek
-          </p>
-          <div className="ml-auto flex items-center gap-2">
+          <HeaderTitle />
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <StatusBadge tone="warning" icon={FlaskConical}>
               <span className="hidden sm:inline">Data simulasi</span>
               <span className="sm:hidden">Simulasi</span>
             </StatusBadge>
-            <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
-              <UserRound aria-hidden className="size-4 text-muted-foreground" />
-              <span className="sr-only">Peran: </span>
-              Team Leader
-            </span>
+            <RoleSwitcher />
           </div>
         </header>
         <main id="konten" tabIndex={-1} className="flex-1 outline-none">
           {children}
         </main>
+        <BottomNav />
       </div>
     </div>
   );

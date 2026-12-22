@@ -107,3 +107,34 @@ export function formatDateRange(startIso: string, endIso: string): string {
   }
   return `${formatDateLong(startIso)} \u2013 ${formatDateLong(endIso)}`;
 }
+
+const dateWeekday = new Intl.DateTimeFormat("id-ID", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "Selasa, 22 Desember 2026" */
+export function formatDateWeekday(iso: string): string {
+  return dateWeekday.format(parseIsoDate(iso));
+}
+
+const timeFmt = new Intl.DateTimeFormat("id-ID", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Jakarta",
+});
+
+/** Jam WIB dari ISO date-time: "16.42" */
+export function formatTime(isoDateTime: string): string {
+  return timeFmt.format(new Date(isoDateTime));
+}
+
+/** "M-24" → "Minggu 24"; ["M-01","M-02"] → "Minggu 1 dan 2". */
+export function pendingWeeksLabel(numbers: readonly string[]): string {
+  const weeks = numbers.map((n) => String(Number(n.replace(/\D/g, ""))));
+  if (weeks.length <= 1) return `Minggu ${weeks[0] ?? ""}`.trim();
+  return `Minggu ${weeks.slice(0, -1).join(", ")} dan ${weeks.at(-1)}`;
+}
