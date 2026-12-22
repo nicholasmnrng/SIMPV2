@@ -1,0 +1,18 @@
+# Model logis awal PostgreSQL
+
+Rancangan T02. Konfirmasi melalui diagram relasi, migrasi SQL dan tes pada database uji lokal. Mulai kosong. Buat tabel per tahap.
+
+| Data | Kunci dan aturan |
+| --- | --- |
+| profiles, projects, project_members | Profil mengacu identitas Auth. Keanggotaan mencatat peran, periode aktif dan penugasan PIC. Cegah periode PIC tumpang tindih. Periksa tepat satu PIC pada aktivasi. |
+| contracts, contract_versions, work_items, item_versions | Identitas item stabil. Versi kontrak per proyek dan rentang berlaku tanpa tumpang tindih untuk versi berlaku. Harga, satuan dan volume mengikuti versi. |
+| plans, plan_targets | Versi jadwal terkait kontrak. Satu baris per item dan periode. Total 100% per item diperiksa saat publikasi. |
+| daily_reports, daily_revisions | UNIQUE(project_id, report_date) pada induk dan UNIQUE(report_id, revision_no) pada revisi. Satu revisi terbuka, pointer versi disetujui mengacu anak dari induk yang sama. |
+| contributions, photos, workforce, weather, materials, issues | Kontribusi milik revisi dan penulis. Foto terkait kontribusi. Tenaga kerja direkap per revisi. Hindari referensi silang proyek dengan kunci relasi gabungan. |
+| measurement_periods, approvals, measured_items, allocations | Pengesahan berversi per periode. Simpan versi harian sumber dan dasar kontrak. Satu versi sah. Alokasi per batas periode harus sama dengan volume yang disahkan untuk tiap item. |
+| publications, audit_events | Arsip keluaran menyimpan sumber, versi template dan berkas. Catat pelaku, operasi, waktu, alasan, perubahan penting dan ID operasi unik. |
+
+Volume dan target memakai numeric dengan 6 desimal, harga 2, hasil kali minimal 8. Tetapkan presisi total dari nilai maksimum uji. Tanggal laporan memakai date menurut zona proyek. Waktu kejadian memakai timestamptz.
+Gunakan transaksi dan pemeriksaan versi untuk pengesahan, pergantian PIC dan aktivasi addendum. Tolak penulisan usang dengan pesan muat ulang tanpa menghilangkan input. Cegah volume ganda saat permintaan diulang.
+Aktifkan kebijakan akses per baris untuk tabel yang dijangkau klien. Uji tiap peran pada dua proyek sintetis termasuk Owner dan keanggotaan kedaluwarsa. Gunakan bucket privat, simpan path dan metadata. Jangan kirim kunci istimewa ke browser.
+Periksa indeks untuk daftar laporan per proyek/tanggal, revisi, keanggotaan dan hasil ukur. Validasi rencana query pada data simulasi sebelum menambah indeks. Tes migrasi bersih, transaksi batal, dua input bersamaan dan pemulihan cadangan terpisah.
