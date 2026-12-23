@@ -3,7 +3,8 @@
  * kalender kontrak dan distribusi awal yang merujuk ID stabil item RAB.
  */
 import { buildDashboard } from "@/features/dashboard/build-dashboard";
-import { findProject, SIM_REFERENCE_DATE } from "@/features/projects/sim-data";
+import { findContractProject } from "@/features/projects/contract-fixtures";
+import { SIM_REFERENCE_DATE } from "@/features/projects/sim-data";
 import { findRabProject } from "@/features/rab/data";
 import type { CalendarInput } from "./calendar";
 import {
@@ -38,7 +39,7 @@ const DRAFT_CALENDARS: Record<string, CalendarInput> = {
 export function calendarInput(slug: string): CalendarInput | null {
   const draft = DRAFT_CALENDARS[slug];
   if (draft) return draft;
-  const p = findProject(slug);
+  const p = findContractProject(slug);
   if (!p) return null;
   // Proyek aktif simulasi mulai hari Senin; durasi = minggu × 7 hari kalender.
   // Tanpa konfigurasi periode: fallback "empat-minggu" (lihat calendar.ts).
@@ -99,7 +100,7 @@ export function officialCumulative(
     rab.contract.version !== version
   )
     return null;
-  const p = findProject(slug);
+  const p = findContractProject(slug);
   if (!p) return null;
   const curve = buildDashboard(p, SIM_REFERENCE_DATE).curve;
   return Array.from({ length: weekCount }, (_, i) => {
@@ -113,7 +114,7 @@ export function initialSchedule(
   rowIds: readonly string[],
 ): Schedule {
   if (slug === P) return new Map(DRAFT_38);
-  const p = findProject(slug);
+  const p = findContractProject(slug);
   if (!p) return new Map();
   // Kontrak aktif: jadwal lengkap dari rencana simulasi yang sama dengan dashboard.
   const known = new Set(rowIds);

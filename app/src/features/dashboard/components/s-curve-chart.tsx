@@ -127,7 +127,23 @@ function LegendSwatch({ color, dashed }: { color: string; dashed?: boolean }) {
   );
 }
 
-export function SCurveChart({ model }: { model: DashboardModel }) {
+/** officialOnly: tanpa seri sementara (tampilan Owner, hanya angka resmi). */
+export function SCurveChart({
+  model,
+  officialOnly = false,
+}: {
+  model: DashboardModel;
+  officialOnly?: boolean;
+}) {
+  const curve = useMemo(
+    () =>
+      officialOnly
+        ? model.curve
+            .filter((p) => p.week != null || p.x === 0)
+            .map((p) => ({ ...p, temporary: null }))
+        : model.curve,
+    [model.curve, officialOnly],
+  );
   const [view, setView] = useState<View>("kumulatif");
   const [hidden, setHidden] = useState<ReadonlySet<Series>>(new Set());
   const compact = useMediaQuery("(max-width: 639px)");
@@ -142,8 +158,8 @@ export function SCurveChart({ model }: { model: DashboardModel }) {
     return t;
   }, [weeks, step]);
   const weeklyData = useMemo(
-    () => model.curve.filter((p) => p.week != null),
-    [model.curve],
+    () => curve.filter((p) => p.week != null),
+    [curve],
   );
   const height = compact ? 240 : 300;
 
@@ -152,7 +168,7 @@ export function SCurveChart({ model }: { model: DashboardModel }) {
     lastOfficial
       ? `Realisasi resmi ${formatPercent(lastOfficial.progress)} pada minggu ${lastOfficial.week}, target ${formatPercent(lastOfficial.target)}.`
       : "Belum ada realisasi resmi."
-  } Sementara ${formatPercent(model.temporary.progress)}.`;
+  }${officialOnly ? "" : ` Sementara ${formatPercent(model.temporary.progress)}.`}`;
 
   const toggle = (s: Series) =>
     setHidden((prev) => {
@@ -196,22 +212,24 @@ export function SCurveChart({ model }: { model: DashboardModel }) {
             <span id={`${groupId}-legend`} className="sr-only">
               Tampilkan seri
             </span>
-            {SERIES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                aria-pressed={!hidden.has(s.id)}
-                onClick={() => toggle(s.id)}
-                className={cn(
-                  "inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-[13px] sm:gap-2 sm:px-2 sm:text-sm transition-colors hover:bg-accent pointer-coarse:min-h-10",
-                  hidden.has(s.id) &&
-                    "text-muted-foreground line-through decoration-1",
-                )}
-              >
-                <LegendSwatch color={s.color} dashed={s.dashed} />
-                {s.label}
-              </button>
-            ))}
+            {SERIES.filter((s) => !officialOnly || s.id !== "temporary").map(
+              (s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={!hidden.has(s.id)}
+                  onClick={() => toggle(s.id)}
+                  className={cn(
+                    "inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-[13px] sm:gap-2 sm:px-2 sm:text-sm transition-colors hover:bg-accent pointer-coarse:min-h-10",
+                    hidden.has(s.id) &&
+                      "text-muted-foreground line-through decoration-1",
+                  )}
+                >
+                  <LegendSwatch color={s.color} dashed={s.dashed} />
+                  {s.label}
+                </button>
+              ),
+            )}
           </div>
         ) : view === "mingguan" ? (
           <div className="flex flex-wrap gap-3 text-sm">
@@ -298,7 +316,7 @@ export function SCurveChart({ model }: { model: DashboardModel }) {
           <ResponsiveContainer width="100%" height="100%">
             {view === "kumulatif" ? (
               <ComposedChart
-                data={model.curve}
+                data={curve}
                 margin={{ top: 16, right: 12, bottom: 4, left: -8 }}
               >
                 <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
@@ -365,7 +383,7 @@ export function SCurveChart({ model }: { model: DashboardModel }) {
                     isAnimationActive={false}
                   />
                 ) : null}
-                {!hidden.has("temporary") ? (
+                {!officialOnly && !hidden.has("temporary") ? (
                   <Line
                     type="linear"
                     dataKey="temporary"

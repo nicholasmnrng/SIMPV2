@@ -1,3 +1,4 @@
+import { CONTRACT_FIXTURE_PROJECTS } from "@/features/projects/contract-fixtures";
 import { SIM_PROJECTS } from "@/features/projects/sim-data";
 import type { SimProject } from "@/features/projects/types";
 import { toRoman } from "./calc";
@@ -34,6 +35,15 @@ const CONTRACTS: Record<string, Omit<RabContract, "status">> = {
     taxRatePct: "11",
     // Lebih besar Rp34.000 dari hasil hitung 2.043.066.000.
     officialValue: "2.043.100.000",
+  },
+  // Fixture U08: versi aktif hasil revisi jadwal yang sudah berlaku (lihat
+  // features/cco/seed.ts); harga dan volume sama dengan kontrak awal.
+  "uji-u08-pipa-transmisi": {
+    version: "Revisi jadwal 1 • v2",
+    number: "SIM/041/PPK-AB/XI/2026",
+    taxLabel: "PPN",
+    taxRatePct: "11",
+    officialValue: "923.520.000",
   },
 };
 
@@ -262,6 +272,7 @@ export const DRAFT_RAB_PROJECTS: readonly RabProject[] = [
 
 export const RAB_PROJECTS: readonly RabProject[] = [
   ...SIM_PROJECTS.map(rabFromSimProject),
+  ...CONTRACT_FIXTURE_PROJECTS.map(rabFromSimProject),
   ...DRAFT_RAB_PROJECTS,
 ];
 
@@ -271,4 +282,15 @@ export function findRabProject(slug: string): RabProject | undefined {
 
 export function isDraftProject(slug: string): boolean {
   return DRAFT_RAB_PROJECTS.some((p) => p.slug === slug);
+}
+
+/**
+ * Proyek yang hanya tersedia di RAB & Jadwal (draf dan fixture kontrak):
+ * belum memiliki dashboard, laporan atau Inspector.
+ */
+export function isRabOnlyProject(slug: string): boolean {
+  return (
+    isDraftProject(slug) ||
+    CONTRACT_FIXTURE_PROJECTS.some((p) => p.slug === slug)
+  );
 }

@@ -32,10 +32,16 @@ function officialContractRupiah(slug: string): number | null | undefined {
 interface ProjectHeaderProps {
   model: DashboardModel;
   projects: readonly ProjectOption[];
+  /** Sub-path peran yang dipertahankan saat berganti proyek, mis. "/owner". */
+  pathSuffix?: string;
 }
 
 /** Baris proyek dan periode, hanya sekali di halaman. Metadata kontrak di Detail proyek. */
-export function ProjectHeader({ model, projects }: ProjectHeaderProps) {
+export function ProjectHeader({
+  model,
+  projects,
+  pathSuffix,
+}: ProjectHeaderProps) {
   const details: [string, string][] = [
     ["Kode", model.code],
     ["Lokasi", model.location],
@@ -59,7 +65,11 @@ export function ProjectHeader({ model, projects }: ProjectHeaderProps) {
 
   return (
     <div className="flex flex-col gap-1">
-      <ProjectSwitcher projects={projects} current={model.slug} />
+      <ProjectSwitcher
+        projects={projects}
+        current={model.slug}
+        pathSuffix={pathSuffix}
+      />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted-foreground">
         <span>{model.code}</span>
         <span aria-hidden className="hidden sm:inline">

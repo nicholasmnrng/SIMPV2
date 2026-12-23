@@ -34,6 +34,7 @@ import {
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ProjectSwitcher } from "@/features/dashboard/components/project-switcher";
 import { useHydrated } from "@/features/reports/store";
+import { CcoWorkspace } from "@/features/cco/components/cco-workspace";
 import { ScheduleWorkspace } from "@/features/schedule/components/schedule-workspace";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
@@ -183,14 +184,18 @@ export function RabWorkspace({ slug }: { slug: string }) {
               Memuat jadwal…
             </p>
           )
+        ) : hydrated ? (
+          <CcoWorkspace
+            key={slug}
+            project={project}
+            rows={saved}
+            onOpenRab={() => setTab("rab")}
+            readOnly
+          />
         ) : (
-          <div className="rounded-lg border border-dashed bg-card px-4 py-10 text-center">
-            <p className="font-semibold">CCO & Addendum</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Perubahan kontrak aktif (CCO, addendum, revisi jadwal) dikerjakan
-              pada tahap berikutnya.
-            </p>
-          </div>
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            Memuat CCO & Addendum…
+          </p>
         )}
       </div>
     </div>

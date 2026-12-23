@@ -9,8 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { isDraftProject } from "@/features/rab/data";
-import { ROLE_LABEL, roleFromPath, type SimRole } from "./nav-config";
+import { isRabOnlyProject } from "@/features/rab/data";
+import { ROLE_LABEL, roleFromPath, roleHome, type SimRole } from "./nav-config";
 
 /** Pemilih peran simulasi. Peran ditentukan oleh URL sehingga dapat dibagikan dan dimuat ulang. */
 export function RoleSwitcher() {
@@ -18,20 +18,14 @@ export function RoleSwitcher() {
   const pathname = usePathname();
   const router = useRouter();
   const role = roleFromPath(pathname);
-  // Proyek draf belum memiliki Inspector; peran tetap Team Leader.
-  if (!params.slug || isDraftProject(params.slug)) return null;
+  // Proyek draf dan fixture kontrak belum memiliki Inspector; peran tetap Team Leader.
+  if (!params.slug || isRabOnlyProject(params.slug)) return null;
   const slug = params.slug;
 
   return (
     <Select
       value={role}
-      onValueChange={(next) =>
-        router.push(
-          next === "inspector"
-            ? `/proyek/${slug}/inspector`
-            : `/proyek/${slug}`,
-        )
-      }
+      onValueChange={(next) => router.push(roleHome(next as SimRole, slug))}
     >
       <SelectTrigger
         aria-label="Peran simulasi"

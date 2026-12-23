@@ -10,11 +10,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type SimRole = "team-leader" | "inspector";
+export type SimRole = "team-leader" | "inspector" | "owner";
 
 export const ROLE_LABEL: Record<SimRole, string> = {
   "team-leader": "Team Leader",
   inspector: "Inspector",
+  owner: "Owner",
 };
 
 export interface NavItem {
@@ -53,14 +54,33 @@ export const INSPECTOR_NAV: readonly NavItem[] = [
   { label: "Profil", icon: UserRound, segment: "/inspector/profil" },
 ];
 
+/** Menu Owner: hanya baca, keluaran resmi dan laporan yang disetujui (PRD 03, UX-03). */
+export const OWNER_NAV: readonly NavItem[] = [
+  {
+    label: "Ringkasan resmi",
+    icon: LayoutDashboard,
+    segment: "/owner",
+    prefix: true,
+  },
+];
+
 export function roleFromPath(pathname: string): SimRole {
-  return /^\/proyek\/[^/]+\/inspector(\/|$)/.test(pathname)
-    ? "inspector"
-    : "team-leader";
+  if (/^\/proyek\/[^/]+\/inspector(\/|$)/.test(pathname)) return "inspector";
+  if (/^\/proyek\/[^/]+\/owner(\/|$)/.test(pathname)) return "owner";
+  return "team-leader";
+}
+
+/** Halaman awal tiap peran pada satu proyek. */
+export function roleHome(role: SimRole, slug: string): string {
+  if (role === "inspector") return `/proyek/${slug}/inspector`;
+  if (role === "owner") return `/proyek/${slug}/owner`;
+  return `/proyek/${slug}`;
 }
 
 export function navFor(role: SimRole): readonly NavItem[] {
-  return role === "inspector" ? INSPECTOR_NAV : PROJECT_NAV;
+  if (role === "inspector") return INSPECTOR_NAV;
+  if (role === "owner") return OWNER_NAV;
+  return PROJECT_NAV;
 }
 
 export function isActive(
@@ -82,6 +102,8 @@ export function pageTitle(pathname: string): string {
   if (/\/inspector\/foto$/.test(pathname)) return "Foto";
   if (/\/inspector\/profil$/.test(pathname)) return "Profil";
   if (/\/inspector$/.test(pathname)) return "Beranda Inspector";
+  if (/\/owner\/laporan\/[^/]+$/.test(pathname)) return "Laporan harian";
+  if (/\/owner$/.test(pathname)) return "Ringkasan resmi";
   if (/\/periksa\//.test(pathname)) return "Periksa laporan";
   if (/\/rab$/.test(pathname)) return "RAB & Jadwal";
   return "Dashboard proyek";

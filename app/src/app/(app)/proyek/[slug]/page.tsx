@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { isDraftProject } from "@/features/rab/data";
+import { isRabOnlyProject } from "@/features/rab/data";
 import { InfoPopover } from "@/components/ui/info-popover";
 import { Panel } from "@/components/ui/panel";
 import { buildDashboard } from "@/features/dashboard/build-dashboard";
@@ -37,8 +37,8 @@ export default async function ProjectDashboardPage({
   const { slug } = await params;
   const project = findProject(slug);
   if (!project) {
-    // Proyek draf belum aktif: belum ada dashboard, arahkan ke penyusunan RAB.
-    if (isDraftProject(slug)) redirect(`/proyek/${slug}/rab`);
+    // Proyek draf atau fixture kontrak: belum ada dashboard, arahkan ke RAB & Jadwal.
+    if (isRabOnlyProject(slug)) redirect(`/proyek/${slug}/rab`);
     notFound();
   }
   const model = buildDashboard(project, SIM_REFERENCE_DATE);

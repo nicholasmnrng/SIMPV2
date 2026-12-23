@@ -97,13 +97,14 @@ for (const vp of VIEWPORTS) {
       await noHorizontalOverflow(page);
       await page.screenshot({ path: `${SHOT_DIR}/rab-aktif-${vp.name}.png` });
 
-      // T01C-2: Time Schedule sudah tersedia; CCO tetap tahap berikutnya.
+      // T01C-2: Time Schedule tersedia. T01: tab CCO berisi contoh hanya baca.
       await page.getByRole("tab", { name: "Time Schedule" }).click();
       await expect(page.getByText("Jadwal aktif • terkunci")).toBeVisible();
       await page.getByRole("tab", { name: "CCO & Addendum" }).click();
       await expect(
-        page.getByText(/dikerjakan\s+pada tahap berikutnya/),
+        page.getByRole("region", { name: "Ringkasan kontrak aktif" }),
       ).toBeVisible();
+      await expect(page.getByText("Contoh hanya baca")).toBeVisible();
     });
 
     test("draf 38 item: ringkasan, hierarki dan pencarian", async ({

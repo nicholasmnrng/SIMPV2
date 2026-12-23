@@ -63,6 +63,27 @@ function subscribe(fn: () => void) {
 export class ScheduleSaveError extends Error {}
 
 /**
+ * Versi jadwal milik draf perubahan kontrak (CCO & Addendum) memakai kunci
+ * versi berawalan "chg:". Kunci ini terpisah dari jadwal kontrak aktif; boleh
+ * ditulis hanya bila penjaga dari modul CCO menyatakan drafnya masih terbuka.
+ */
+export const REVISION_PREFIX = "chg:";
+let revisionGuard: (slug: string, version: string) => boolean = () => false;
+export function setRevisionGuard(
+  fn: (slug: string, version: string) => boolean,
+): void {
+  revisionGuard = fn;
+}
+
+/** Isian jadwal tersimpan (bukan hook); null bila belum pernah disimpan. */
+export function readScheduleEntries(
+  slug: string,
+  version: string,
+): ScheduleEntries | null {
+  return snapshot()[scheduleStateKey(slug, version)]?.entries ?? null;
+}
+
+/**
  * Simpan draf jadwal. Ditolak untuk kontrak aktif dan untuk data tidak sah
  * (isian mentah, distribusi berlebih, di luar periode). Draf belum lengkap boleh.
  */
@@ -74,7 +95,12 @@ export function saveScheduleDraft(
   errorCount: number,
 ): string {
   const project = findRabProject(slug);
-  if (!project || project.contract.status !== "draf")
+  const revision = version.startsWith(REVISION_PREFIX);
+  if (revision && !revisionGuard(slug, version))
+    throw new ScheduleSaveError(
+      "Versi jadwal ini sudah tercatat dan hanya dapat dibaca.",
+    );
+  if (!project || (!revision && project.contract.status !== "draf"))
     throw new ScheduleSaveError(
       "Jadwal kontrak aktif terkunci. Perubahan melalui revisi jadwal atau CCO & Addendum.",
     );
@@ -125,6 +151,8 @@ export function useSavedSchedule(
   slug: string,
   version: string,
   rowIds: readonly string[],
+  /** Jadwal awal versi revisi (bila belum pernah disimpan). */
+  initial?: ScheduleEntries,
 ): SavedSchedule {
   const state = useSyncExternalStore(subscribe, snapshot, () => EMPTY);
   const persisted = state[scheduleStateKey(slug, version)];
@@ -140,7 +168,7 @@ export function useSavedSchedule(
     }
     return hit;
   }
-  return initialFor(slug, version, rowIds);
+  return initialFor(slug, version, rowIds, initial);
 }
 
 const initialCache = new Map<string, SavedSchedule>();
@@ -148,16 +176,25 @@ function initialFor(
   slug: string,
   version: string,
   rowIds: readonly string[],
+  initial?: ScheduleEntries,
 ): SavedSchedule {
   const key = `${scheduleStateKey(slug, version)}#${rowIds.length}`;
   let hit = initialCache.get(key);
   if (!hit) {
     hit = {
-      schedule: initialSchedule(slug, rowIds),
+      schedule: initial
+        ? onlyRows(deserializeSchedule(initial), rowIds)
+        : initialSchedule(slug, rowIds),
       basis: null,
       savedAt: null,
     };
     initialCache.set(key, hit);
   }
   return hit;
+}
+
+/** Jadwal awal versi revisi hanya untuk item yang ada pada versi tersebut. */
+function onlyRows(schedule: Schedule, rowIds: readonly string[]): Schedule {
+  const keep = new Set(rowIds);
+  return new Map([...schedule].filter(([id]) => keep.has(id)));
 }

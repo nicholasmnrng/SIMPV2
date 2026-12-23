@@ -7,7 +7,14 @@ import { formatDateWeekday } from "@/lib/format";
 import { reportHref } from "../report-helpers";
 import { ReportStatusBadge } from "./report-status";
 
-export function ReportList({ reports }: { reports: readonly DailyReport[] }) {
+export function ReportList({
+  reports,
+  hrefFor = (r) => reportHref(r.projectSlug, r.date),
+}: {
+  reports: readonly DailyReport[];
+  /** Tujuan tautan per laporan; bawaan form Inspector. */
+  hrefFor?: (r: DailyReport) => string;
+}) {
   if (reports.length === 0) {
     return (
       <p className="px-4 py-5 text-sm text-muted-foreground">
@@ -22,7 +29,7 @@ export function ReportList({ reports }: { reports: readonly DailyReport[] }) {
         return (
           <li key={r.id}>
             <Link
-              href={reportHref(r.projectSlug, r.date)}
+              href={hrefFor(r)}
               className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-accent"
             >
               <div className="min-w-0 flex-1">

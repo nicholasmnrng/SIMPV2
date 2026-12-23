@@ -76,7 +76,18 @@ function Target({ value }: { value: number }) {
   );
 }
 
-export function ProgressSummary({ model }: { model: DashboardModel }) {
+/**
+ * audience "owner": hanya progres resmi dan sisa waktu. Progres sementara dan
+ * antrean pemeriksaan adalah data internal (PRD 03, UX-03).
+ */
+export function ProgressSummary({
+  model,
+  audience = "team-leader",
+}: {
+  model: DashboardModel;
+  audience?: "team-leader" | "owner";
+}) {
+  const owner = audience === "owner";
   const { official, temporary, remaining, officialLag, thresholds } = model;
   const queue = useReviewQueue(model.slug, model.queue);
   const daily = queue.filter((q) => q.kind === "harian").length;
@@ -96,7 +107,12 @@ export function ProgressSummary({ model }: { model: DashboardModel }) {
   return (
     <section
       aria-label="Ringkasan progres"
-      className="grid grid-cols-2 rounded-lg border bg-card lg:grid-cols-[1.2fr_1.2fr_1fr_0.8fr]"
+      className={cn(
+        "grid grid-cols-2 rounded-lg border bg-card",
+        owner
+          ? "sm:grid-cols-[1.4fr_1fr]"
+          : "lg:grid-cols-[1.2fr_1.2fr_1fr_0.8fr]",
+      )}
     >
       {official ? (
         <Block
@@ -120,7 +136,10 @@ export function ProgressSummary({ model }: { model: DashboardModel }) {
             </>
           }
           note={lagNote}
-          className="col-span-2 border-b sm:col-span-1 sm:border-r lg:border-b-0"
+          className={cn(
+            "col-span-2 border-b sm:col-span-1 sm:border-r lg:border-b-0",
+            owner && "sm:border-b-0",
+          )}
         />
       ) : (
         <Block
@@ -128,33 +147,38 @@ export function ProgressSummary({ model }: { model: DashboardModel }) {
           value={<span className="text-lg tracking-normal">Belum ada</span>}
           meta="Hasil ukur mingguan pertama belum disahkan"
           note={lagNote}
-          className="col-span-2 border-b sm:col-span-1 sm:border-r lg:border-b-0"
+          className={cn(
+            "col-span-2 border-b sm:col-span-1 sm:border-r lg:border-b-0",
+            owner && "sm:border-b-0",
+          )}
         />
       )}
 
-      <Block
-        label="Progres sementara"
-        value={formatPercent(temporary.progress)}
-        meta={`s.d. ${formatDateLong(temporary.date)} • harian disetujui`}
-        bar={
-          <ProgressMeter
-            value={temporary.progress}
-            target={temporary.target}
-            tone="muted"
-            label={`Progres sementara ${formatPercent(temporary.progress)} terhadap target ${formatPercent(temporary.target)}`}
-          />
-        }
-        footer={
-          <>
-            <Target value={temporary.target} />
-            <DeviationIndicator
-              value={temporary.deviation}
-              thresholds={thresholds}
+      {owner ? null : (
+        <Block
+          label="Progres sementara"
+          value={formatPercent(temporary.progress)}
+          meta={`s.d. ${formatDateLong(temporary.date)} • harian disetujui`}
+          bar={
+            <ProgressMeter
+              value={temporary.progress}
+              target={temporary.target}
+              tone="muted"
+              label={`Progres sementara ${formatPercent(temporary.progress)} terhadap target ${formatPercent(temporary.target)}`}
             />
-          </>
-        }
-        className="col-span-2 border-b sm:col-span-1 lg:border-r lg:border-b-0"
-      />
+          }
+          footer={
+            <>
+              <Target value={temporary.target} />
+              <DeviationIndicator
+                value={temporary.deviation}
+                thresholds={thresholds}
+              />
+            </>
+          }
+          className="col-span-2 border-b sm:col-span-1 lg:border-r lg:border-b-0"
+        />
+      )}
 
       <Block
         label="Sisa waktu pelaksanaan"
@@ -177,29 +201,31 @@ export function ProgressSummary({ model }: { model: DashboardModel }) {
             dari <span className="tabular">{remaining.totalDays}</span>
           </span>
         }
-        className="border-r"
+        className={owner ? "col-span-2 sm:col-span-1" : "border-r"}
       />
 
-      <Block
-        label="Perlu diperiksa"
-        value={queue.length}
-        unit="laporan"
-        meta={
-          queue.length > 0
-            ? `${daily} harian • ${weekly} mingguan`
-            : "Tidak ada yang menunggu"
-        }
-        footer={
-          queue.length > 0 ? (
-            <a
-              href="#antrean"
-              className="font-medium text-primary underline underline-offset-4 hover:text-brand"
-            >
-              Lihat antrean
-            </a>
-          ) : null
-        }
-      />
+      {owner ? null : (
+        <Block
+          label="Perlu diperiksa"
+          value={queue.length}
+          unit="laporan"
+          meta={
+            queue.length > 0
+              ? `${daily} harian • ${weekly} mingguan`
+              : "Tidak ada yang menunggu"
+          }
+          footer={
+            queue.length > 0 ? (
+              <a
+                href="#antrean"
+                className="font-medium text-primary underline underline-offset-4 hover:text-brand"
+              >
+                Lihat antrean
+              </a>
+            ) : null
+          }
+        />
+      )}
     </section>
   );
 }
