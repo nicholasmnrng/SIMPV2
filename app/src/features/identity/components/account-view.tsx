@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
@@ -60,6 +61,17 @@ export async function AccountView() {
         </form>
       </section>
 
+      {account.isAdmin ? (
+        <nav aria-label="Administrasi" className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/akun/pengguna">Kelola pengguna</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/akun/proyek/baru">Tambah proyek</Link>
+          </Button>
+        </nav>
+      ) : null}
+
       <section
         aria-labelledby="judul-proyek"
         className="rounded-lg border bg-card"
@@ -95,6 +107,16 @@ export async function AccountView() {
                           .join(", ")
                       : "Akses Administrator"}
                   </p>
+                  {account.isAdmin ||
+                  p.roles.some((r) => r.role === "team_leader") ? (
+                    <Link
+                      href={`/akun/proyek/${encodeURIComponent(p.code)}`}
+                      aria-label={`Kelola tim ${p.code}`}
+                      className="mt-1 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      Kelola tim
+                    </Link>
+                  ) : null}
                 </li>
               );
             })}

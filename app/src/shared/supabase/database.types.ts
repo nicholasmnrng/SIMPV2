@@ -7,8 +7,82 @@ export type Json =
   | Json[];
 
 export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never;
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json;
+          operationName?: string;
+          query?: string;
+          variables?: Json;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
   public: {
     Tables: {
+      audit_events: {
+        Row: {
+          actor_id: string | null;
+          changes: NonNullable<Json>;
+          id: number;
+          occurred_at: string;
+          operation: string;
+          operation_id: string;
+          project_id: string | null;
+          reason: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id?: string | null;
+          changes?: NonNullable<Json>;
+          id?: never;
+          occurred_at?: string;
+          operation: string;
+          operation_id: string;
+          project_id?: string | null;
+          reason?: string | null;
+        };
+        Update: {
+          actor_id?: string | null;
+          changes?: NonNullable<Json>;
+          id?: never;
+          occurred_at?: string;
+          operation?: string;
+          operation_id?: string;
+          project_id?: string | null;
+          reason?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "audit_events_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "audit_events_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -148,7 +222,37 @@ export type Database = {
         };
         Returns: boolean;
       };
+      in_team_operation: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      list_assignable_people: {
+        Args: { p_project: string };
+        Returns: {
+          full_name: string;
+          id: string;
+        }[];
+      };
+      profile_name: { Args: { p_id: string }; Returns: string };
+      set_project_status: {
+        Args: {
+          p_operation_id: string;
+          p_project: string;
+          p_reason: string;
+          p_status: Database["public"]["Enums"]["project_status"];
+        };
+        Returns: Database["public"]["Enums"]["project_status"];
+      };
+      transfer_pic: {
+        Args: {
+          p_expected_member?: string;
+          p_keep_previous?: boolean;
+          p_new_user: string;
+          p_operation_id: string;
+          p_project: string;
+          p_reason: string;
+          p_start: string;
+        };
+        Returns: string;
+      };
     };
     Enums: {
       project_role: "team_leader" | "inspector" | "engineer" | "owner";
@@ -278,6 +382,9 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       project_role: ["team_leader", "inspector", "engineer", "owner"],

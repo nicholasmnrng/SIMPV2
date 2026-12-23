@@ -34,3 +34,14 @@ export function isActiveOn(m: MembershipPeriod, date: string): boolean {
     m.active_from <= date && (m.active_until == null || date <= m.active_until)
   );
 }
+
+export type MembershipState = "aktif" | "mendatang" | "berakhir";
+
+/** Keadaan penugasan pada tanggal tertentu, untuk label daftar tim. */
+export function membershipState(
+  m: MembershipPeriod,
+  date: string,
+): MembershipState {
+  if (date < m.active_from) return "mendatang";
+  return isActiveOn(m, date) ? "aktif" : "berakhir";
+}

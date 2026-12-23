@@ -12,6 +12,10 @@ export type ParsedCredentials =
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export function isEmail(email: string): boolean {
+  return email.length <= 254 && EMAIL.test(email);
+}
+
 export function parseCredentials(input: {
   email: unknown;
   password: unknown;
@@ -20,8 +24,7 @@ export function parseCredentials(input: {
   const password = typeof input.password === "string" ? input.password : "";
   const errors: CredentialErrors = {};
   if (!email) errors.email = "Isi email.";
-  else if (email.length > 254 || !EMAIL.test(email))
-    errors.email = "Format email tidak valid.";
+  else if (!isEmail(email)) errors.email = "Format email tidak valid.";
   if (!password) errors.password = "Isi kata sandi.";
   else if (password.length > 128)
     errors.password = "Kata sandi terlalu panjang.";
