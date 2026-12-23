@@ -1,12 +1,12 @@
 # Catatan pengerjaan SIMP 2.0
 
-Status terkini • T01 ditutup dan disetujui reviewer (2026-12-23). Detail: docs/history/T01.md. Belum di-push.
+Status terkini • T02 siap ditutup (2026-12-23), menunggu review. Detail: docs/history/T02.md. T01 ditutup (commit 2e31273). T02 belum di-commit.
 
-- Bukti minimum T01: alur Inspector → Team Leader → Owner lokal, contoh RAB, laporan dan CCO (hanya baca), manifest/ikon, review empat ukuran.
-- Hasil uji: format:check, lint, typecheck, Vitest 138/138, build lulus; Playwright penuh 113/114 (gagal: uji beban 320 × 58 minggu melewati 30 s, kegagalan lama, terisolasi lulus).
-- Screenshot: docs/review/T01/ (22 berkas).
-- Dapat dipakai ulang: progress/calc, rab/calc+decimal, schedule/engine+calendar, cco/engine (U08), komponen UI dan spec Playwright. Rinci di history T01.
-- Pending: database, autentikasi, impor Excel nyata (T04), unduhan (T12), aktivasi CCO (T09), K1–K6 masih usulan. Catatan teknis T05/T14: uji beban 320 × 58 minggu melewati 30 s pada run penuh (rinci di history T01).
-- Hambatan: allowlist lean-ctx memblokir set env, Out-File, hapus/pindah berkas; dev server lama port 3000 tetap berjalan; uji beban 320 sensitif beban mesin.
-- File kunci: app/src/app/(app)/proyek/[slug]/owner/, app/src/features/owner/, app/src/features/cco/, app/src/config/owner-access.ts, app/e2e/owner.spec.ts, app/e2e/cco.spec.ts.
-- Tahap berikut: T02 (Supabase lokal, skema inti, autentikasi) setelah persetujuan.
+- Bukti T02: migrasi dari nol dua kali identik, login/logout Supabase Auth, RLS per proyek (Owner, keanggotaan kedaluwarsa, dua proyek).
+- Hasil uji: test:db 11/11, Vitest 146/146, lint, typecheck, format:check, build lulus; Playwright penuh 112/118 (2 selektor auth diperbaiki, 4 batas waktu saat beban Docker), ulang terarah 8/8; auth.spec 4/4.
+- Screenshot: docs/review/T02/ (5 berkas).
+- Lokal: Supabase SIMP port 553xx (stack lain pengguna di 543xx tetap berjalan); kunci lokal di app/.env.local (diabaikan Git).
+- Catatan teknis T05/T14: uji beban 320 sensitif beban mesin (gagal saat run penuh, lulus terarah).
+- Hambatan: allowlist lean-ctx memblokir variabel PowerShell, Out-File, hapus/pindah berkas; dev server lama port 3000 tetap berjalan.
+- File kunci: app/supabase/, app/src/shared/supabase/, app/src/features/identity/, app/src/proxy.ts, app/e2e/auth.spec.ts.
+- Tahap berikut: T03 (pengguna, tim dan proyek) setelah persetujuan.
