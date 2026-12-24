@@ -83,6 +83,188 @@ export type Database = {
           },
         ];
       };
+      contract_versions: {
+        Row: {
+          contract_id: string;
+          created_at: string;
+          document_date: string | null;
+          document_number: string | null;
+          end_date: string | null;
+          id: string;
+          label: string;
+          official_value: number | null;
+          project_id: string;
+          rab_revision: number;
+          start_date: string | null;
+          status: Database["public"]["Enums"]["contract_version_status"];
+          tax_label: string;
+          tax_rate: number | null;
+          updated_at: string;
+          version_no: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          contract_id: string;
+          created_at?: string;
+          document_date?: string | null;
+          document_number?: string | null;
+          end_date?: string | null;
+          id?: string;
+          label?: string;
+          official_value?: number | null;
+          project_id: string;
+          rab_revision?: number;
+          start_date?: string | null;
+          status?: Database["public"]["Enums"]["contract_version_status"];
+          tax_label?: string;
+          tax_rate?: number | null;
+          updated_at?: string;
+          version_no: number;
+        };
+        Update: {
+          contract_id?: string;
+          created_at?: string;
+          document_date?: string | null;
+          document_number?: string | null;
+          end_date?: string | null;
+          id?: string;
+          label?: string;
+          official_value?: number | null;
+          project_id?: string;
+          rab_revision?: number;
+          start_date?: string | null;
+          status?: Database["public"]["Enums"]["contract_version_status"];
+          tax_label?: string;
+          tax_rate?: number | null;
+          updated_at?: string;
+          version_no?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contract_versions_contract_id_project_id_fkey";
+            columns: ["contract_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contracts";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
+      contracts: {
+        Row: {
+          agency: string | null;
+          consultant: string | null;
+          contractor: string | null;
+          created_at: string;
+          fiscal_year: number | null;
+          id: string;
+          location: string | null;
+          project_id: string;
+          revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agency?: string | null;
+          consultant?: string | null;
+          contractor?: string | null;
+          created_at?: string;
+          fiscal_year?: number | null;
+          id?: string;
+          location?: string | null;
+          project_id: string;
+          revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          agency?: string | null;
+          consultant?: string | null;
+          contractor?: string | null;
+          created_at?: string;
+          fiscal_year?: number | null;
+          id?: string;
+          location?: string | null;
+          project_id?: string;
+          revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contracts_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: true;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      item_versions: {
+        Row: {
+          code: string;
+          code_key: string | null;
+          contract_version_id: string;
+          description: string;
+          kind: Database["public"]["Enums"]["rab_kind"];
+          parent_item_id: string | null;
+          position: number;
+          project_id: string;
+          unit: string | null;
+          unit_price: number | null;
+          volume: number | null;
+          work_item_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          code: string;
+          code_key?: never;
+          contract_version_id: string;
+          description: string;
+          kind: Database["public"]["Enums"]["rab_kind"];
+          parent_item_id?: string | null;
+          position: number;
+          project_id: string;
+          unit?: string | null;
+          unit_price?: number | null;
+          volume?: number | null;
+          work_item_id: string;
+        };
+        Update: {
+          code?: string;
+          code_key?: never;
+          contract_version_id?: string;
+          description?: string;
+          kind?: Database["public"]["Enums"]["rab_kind"];
+          parent_item_id?: string | null;
+          position?: number;
+          project_id?: string;
+          unit?: string | null;
+          unit_price?: number | null;
+          volume?: number | null;
+          work_item_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "item_versions_contract_version_id_parent_item_id_fkey";
+            columns: ["contract_version_id", "parent_item_id"];
+            isOneToOne: false;
+            referencedRelation: "item_versions";
+            referencedColumns: ["contract_version_id", "work_item_id"];
+          },
+          {
+            foreignKeyName: "item_versions_contract_version_id_project_id_fkey";
+            columns: ["contract_version_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_versions";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "item_versions_work_item_id_project_id_fkey";
+            columns: ["work_item_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "work_items";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -209,6 +391,33 @@ export type Database = {
           },
         ];
       };
+      work_items: {
+        Row: {
+          created_at: string;
+          id: string;
+          project_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          project_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          project_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "work_items_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -231,7 +440,53 @@ export type Database = {
           id: string;
         }[];
       };
+      lock_draft_contract: {
+        Args: { p_project: string };
+        Returns: {
+          contract_id: string;
+          created_at: string;
+          document_date: string | null;
+          document_number: string | null;
+          end_date: string | null;
+          id: string;
+          label: string;
+          official_value: number | null;
+          project_id: string;
+          rab_revision: number;
+          start_date: string | null;
+          status: Database["public"]["Enums"]["contract_version_status"];
+          tax_label: string;
+          tax_rate: number | null;
+          updated_at: string;
+          version_no: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "contract_versions";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       profile_name: { Args: { p_id: string }; Returns: string };
+      save_contract_identity: {
+        Args: {
+          p_expected_revision: number;
+          p_identity: Json;
+          p_operation_id: string;
+          p_project: string;
+        };
+        Returns: number;
+      };
+      save_rab: {
+        Args: {
+          p_expected_revision: number;
+          p_operation_id: string;
+          p_project: string;
+          p_rows: Json;
+          p_source?: Json;
+        };
+        Returns: number;
+      };
       set_project_status: {
         Args: {
           p_operation_id: string;
@@ -255,8 +510,10 @@ export type Database = {
       };
     };
     Enums: {
+      contract_version_status: "draf" | "aktif";
       project_role: "team_leader" | "inspector" | "engineer" | "owner";
       project_status: "draf" | "aktif" | "arsip";
+      rab_kind: "kelompok" | "item";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -387,8 +644,10 @@ export const Constants = {
   },
   public: {
     Enums: {
+      contract_version_status: ["draf", "aktif"],
       project_role: ["team_leader", "inspector", "engineer", "owner"],
       project_status: ["draf", "aktif", "arsip"],
+      rab_kind: ["kelompok", "item"],
     },
   },
 } as const;

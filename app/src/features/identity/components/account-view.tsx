@@ -107,16 +107,29 @@ export async function AccountView() {
                           .join(", ")
                       : "Akses Administrator"}
                   </p>
-                  {account.isAdmin ||
-                  p.roles.some((r) => r.role === "team_leader") ? (
-                    <Link
-                      href={`/akun/proyek/${encodeURIComponent(p.code)}`}
-                      aria-label={`Kelola tim ${p.code}`}
-                      className="mt-1 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
-                    >
-                      Kelola tim
-                    </Link>
-                  ) : null}
+                  <div className="mt-1 flex flex-wrap gap-x-4">
+                    {account.isAdmin ||
+                    p.roles.some((r) => r.role === "team_leader") ? (
+                      <Link
+                        href={`/akun/proyek/${encodeURIComponent(p.code)}`}
+                        aria-label={`Kelola tim ${p.code}`}
+                        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        Kelola tim
+                      </Link>
+                    ) : null}
+                    {/* Kontrak dan RAB untuk tim internal (bukan Owner, sesuai RLS T04). */}
+                    {account.isAdmin ||
+                    p.roles.some((r) => r.role !== "owner") ? (
+                      <Link
+                        href={`/akun/proyek/${encodeURIComponent(p.code)}/rab`}
+                        aria-label={`Kontrak dan RAB ${p.code}`}
+                        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        Kontrak & RAB
+                      </Link>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

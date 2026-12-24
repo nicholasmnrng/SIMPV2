@@ -16,6 +16,7 @@ import {
   Undo2,
 } from "lucide-react";
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -73,6 +74,11 @@ const TABS: { id: Tab; label: string; icon: typeof Lock }[] = [
 
 /** Perubahan belum disimpan per proyek (memori sesi), agar berganti proyek tidak mencampur atau menghilangkan data. */
 const pendingEdits = new Map<string, RabRow[]>();
+
+/** Buang perubahan belum disimpan (mis. setelah impor mengganti RAB tersimpan). */
+export function discardPendingRab(slug: string): void {
+  pendingEdits.delete(slug);
+}
 
 let seq = 0;
 const newId = (slug: string) =>
@@ -202,17 +208,40 @@ export function RabWorkspace({ slug }: { slug: string }) {
   );
 }
 
-function RabEditor({
+/**
+ * Penyimpanan database (T04). Tanpa ini editor memakai draf simulasi lokal T01.
+ * Hasil simpan/impor memuat ulang data server; pemanggil memasang ulang editor.
+ */
+export interface RabPersistence {
+  /** Hak ubah dari server (Admin/TL dan proyek draf). */
+  editable: boolean;
+  save: (rows: RabRow[]) => Promise<{ ok: boolean; message: string }>;
+  importDialog: (p: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    dirty: boolean;
+  }) => ReactNode;
+  /** Pesan awal (mis. hasil simpan sebelum editor dipasang ulang). */
+  initialNotice?: string;
+  /** Keterangan pengganti saat hanya baca. */
+  lockedNote?: ReactNode;
+}
+
+export function RabEditor({
   project,
   saved,
   onOpenCco,
+  persistence,
 }: {
   project: RabProject;
   saved: RabRow[];
-  onOpenCco: () => void;
+  onOpenCco?: () => void;
+  persistence?: RabPersistence;
 }) {
   const slug = project.slug;
-  const editable = project.contract.status === "draf";
+  const editable = persistence
+    ? persistence.editable
+    : project.contract.status === "draf";
   const desktop = useMediaQuery("(min-width: 768px)");
   const [rows, setRowsState] = useState<RabRow[]>(
     () => pendingEdits.get(slug) ?? saved,
@@ -227,7 +256,8 @@ function RabEditor({
     id: string;
     field: RabField;
   } | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(persistence?.initialNotice ?? "");
+  const [saving, setSaving] = useState(false);
   // Permintaan fokus setelah render berikutnya (baris baru / isian bermasalah).
   const pendingFocus = useRef<{ id: string; field: RabField } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
@@ -401,12 +431,22 @@ function RabEditor({
     },
   };
 
-  const save = () => {
-    // Penyimpanan diblokir selama ada kesalahan (store juga menolak).
+  const save = async () => {
+    // Penyimpanan diblokir selama ada kesalahan (store dan server juga menolak).
     if (validation.errorCount > 0) {
       setNotice(
         `Belum tersimpan: ${validation.errorCount} isian perlu diperbaiki.`,
       );
+      return;
+    }
+    if (persistence) {
+      setSaving(true);
+      setNotice("Menyimpan…");
+      const result = await persistence.save(rows);
+      setSaving(false);
+      // Gagal (termasuk revisi usang): isian tetap di editor.
+      if (result.ok) pendingEdits.delete(slug);
+      setNotice(result.message);
       return;
     }
     try {
@@ -573,15 +613,21 @@ function RabEditor({
         ) : (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border bg-surface-subtle px-3 py-2 text-sm">
             <Lock aria-hidden className="size-4 text-muted-foreground" />
-            RAB kontrak aktif hanya dapat dibaca. Perubahan dilakukan melalui
-            CCO atau addendum.
-            <button
-              type="button"
-              onClick={onOpenCco}
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              Buka CCO & Addendum
-            </button>
+            {persistence?.lockedNote ?? (
+              <>
+                RAB kontrak aktif hanya dapat dibaca. Perubahan dilakukan
+                melalui CCO atau addendum.
+                {onOpenCco ? (
+                  <button
+                    type="button"
+                    onClick={onOpenCco}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Buka CCO & Addendum
+                  </button>
+                ) : null}
+              </>
+            )}
           </p>
         )}
       </section>
@@ -657,19 +703,23 @@ function RabEditor({
                   ? "Ada perubahan belum disimpan"
                   : "Semua perubahan tersimpan"}
               </span>
-              <Button variant="outline" disabled={!dirty} onClick={cancel}>
+              <Button
+                variant="outline"
+                disabled={!dirty || saving}
+                onClick={cancel}
+              >
                 <Undo2 aria-hidden /> Batalkan
               </Button>
               <Button
-                disabled={!dirty || validation.errorCount > 0}
+                disabled={!dirty || saving || validation.errorCount > 0}
                 title={
                   validation.errorCount > 0
                     ? "Perbaiki isian bermasalah sebelum menyimpan"
                     : undefined
                 }
-                onClick={save}
+                onClick={() => void save()}
               >
-                Simpan
+                {saving ? "Menyimpan…" : "Simpan"}
               </Button>
             </div>
           ) : null}
@@ -742,7 +792,14 @@ function RabEditor({
         </div>
       </section>
 
-      {editable ? (
+      {editable && persistence
+        ? persistence.importDialog({
+            open: importOpen,
+            onOpenChange: setImportOpen,
+            dirty,
+          })
+        : null}
+      {editable && !persistence ? (
         <ImportDialog
           open={importOpen}
           onOpenChange={setImportOpen}

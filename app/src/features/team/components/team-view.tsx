@@ -165,6 +165,20 @@ export async function TeamView({ code }: { code: string }) {
         <p className="text-sm text-muted-foreground">
           {project.code} • {zone}
         </p>
+        <p className="mt-1 flex flex-wrap gap-x-4 text-sm">
+          <Link
+            href={`/akun/proyek/${encodeURIComponent(project.code)}/kontrak`}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Identitas kontrak
+          </Link>
+          <Link
+            href={`/akun/proyek/${encodeURIComponent(project.code)}/rab`}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            RAB
+          </Link>
+        </p>
       </section>
 
       {archived ? (
