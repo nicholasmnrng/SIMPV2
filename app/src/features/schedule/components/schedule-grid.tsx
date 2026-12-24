@@ -536,6 +536,7 @@ export function ScheduleGrid(props: Props) {
                 key={m.index}
                 colSpan={m.toWeek - m.fromWeek + 1}
                 scope="colgroup"
+                title="Kelompok bulan untuk tampilan saja, bukan periode laporan bulanan resmi"
                 className="sticky top-0 z-20 h-8 border-b border-l bg-[#eef2f6] px-2 text-center font-semibold"
               >
                 {m.label}

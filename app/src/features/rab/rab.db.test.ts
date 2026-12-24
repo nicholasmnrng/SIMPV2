@@ -13,6 +13,7 @@ import {
   createProject,
   createUser,
   type Db,
+  prepareActivation,
   runTag,
   serviceClient,
   signedInClient,
@@ -390,6 +391,8 @@ describe("kontrak dan RAB: transaksi utuh, revisi dan hak", () => {
   });
 
   it("proyek aktif mengunci RAB; arsip menolak juga peran layanan; hapus proyek tetap bersih", async () => {
+    // Syarat kontrak dan jadwal PR-06 (T05) dilengkapi; yang diuji kuncinya.
+    await prepareActivation(admin, projects.a);
     const op = randomUUID();
     const active = await client("admin").rpc("set_project_status", {
       p_project: projects.a,

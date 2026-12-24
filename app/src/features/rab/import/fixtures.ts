@@ -194,6 +194,7 @@ function scheduleSheet(
   });
   const paths = samplePaths(rows);
   const total = rows.reduce((s, r) => s + num(r.volume) * num(r.price), 0);
+  const weekly = WEEK_COLS.map(() => 0);
   let itemNo = 0;
   rows.forEach((r, i) => {
     const row = 16 + i;
@@ -207,12 +208,28 @@ function scheduleSheet(
     const start = itemNo % (WEEKS - 1);
     cells[`${WEEK_COLS[start]}${row}`] = share;
     cells[`${WEEK_COLS[start + 1]}${row}`] = share;
+    weekly[start] = (weekly[start] ?? 0) + share;
+    weekly[start + 1] = (weekly[start + 1] ?? 0) + share;
     itemNo++;
   });
   const end = 16 + rows.length + 1;
   cells[`E${end}`] = 100;
   cells[`D${end + 1}`] = "RENCANA PROGRESS";
   cells[`D${end + 2}`] = "KOMULATIF RENCANA PROGRESS";
+  // Baris ringkasan berisi rumus SUM dengan nilai tersimpan (pembanding PR-03).
+  let run = 0;
+  WEEK_COLS.forEach((c, i) => {
+    const v = weekly[i] ?? 0;
+    run += v;
+    cells[`${c}${end + 1}`] = {
+      formula: `SUM(${c}16:${c}${end - 1})`,
+      value: v,
+    };
+    cells[`${c}${end + 2}`] = {
+      formula: `SUM($F${end + 1}:${c}${end + 1})`,
+      value: run,
+    };
+  });
   return { name: "TS", cells };
 }
 

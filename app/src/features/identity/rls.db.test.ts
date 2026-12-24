@@ -12,6 +12,7 @@ import {
   createUser,
   type Db,
   runTag,
+  prepareActivation,
   serviceClient,
   signedInClient,
   wibDate,
@@ -300,6 +301,7 @@ describe("hak akses per proyek", () => {
       expect(fail.error?.code).toBe("23514");
       expect(fail.error?.message).toContain("tepat satu PIC aktif");
 
+      await prepareActivation(admin, projects.a);
       const ok = await admin
         .from("projects")
         .update({ status: "aktif" })

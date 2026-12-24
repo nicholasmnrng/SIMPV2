@@ -150,6 +150,21 @@ export function missingIdentity(
 }
 
 /**
+ * PR-01 sebagai syarat aktivasi: teks sama dengan contract_activation_issues
+ * di database. Kosong bila identitas lengkap; draf tetap boleh disimpan.
+ */
+export function identityActivationIssues(
+  values: Readonly<Record<IdentityField, string>>,
+): string[] {
+  const missing = missingIdentity(values);
+  return missing.length
+    ? [
+        `Lengkapi identitas kontrak: ${missing.map((f) => IDENTITY_LABEL[f]).join(", ")}.`,
+      ]
+    : [];
+}
+
+/**
  * Angka database ("1250.500000") ke teks isian id-ID seperti editor T01
  * ("1.250,5"): pemisah ribuan titik, desimal koma, tanpa nol di belakang.
  */

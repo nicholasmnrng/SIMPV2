@@ -22,6 +22,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import type * as React from "react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,14 +52,18 @@ import {
 } from "../calendar";
 import { calendarInput, officialCumulative } from "../data";
 import {
+  type BasisSnapshot,
   basisSnapshot,
+  deserializeSchedule,
   EMPTY_CELLS,
   formatPct,
   formatPctVisible,
   fromProp,
   groupAggregates,
   itemWeight,
+  readSnapshot,
   recapWeeks,
+  type Schedule,
   type ScheduleEntries,
   type ScheduleMode,
   scheduleBasis,
@@ -106,19 +111,51 @@ export interface ScheduleVariant {
   hideCcoLink?: boolean;
 }
 
+/**
+ * Jadwal di atas database (T05): kalender dari versi kontrak, jadwal tersimpan
+ * dari plan_targets, simpan lewat Server Action. Tanpa ini editor memakai
+ * simulasi lokal T01.
+ */
+export interface SchedulePersistence {
+  editable: boolean;
+  calendar: CalendarInput;
+  saved: { entries: ScheduleEntries; basis: unknown; savedAt: string | null };
+  /** RAB disimpan ulang sesudah jadwal: simpan jadwal untuk memperbarui acuan RAB. */
+  rabChanged: boolean;
+  readOnlyLabel: string;
+  readOnlyNote: string;
+  /** Tanggal hari ini di zona proyek (penanda minggu berjalan). */
+  referenceDate: string;
+  initialNotice?: string;
+  /**
+   * Syarat aktivasi di luar jadwal yang belum terpenuhi (mis. identitas
+   * kontrak PR-01). Jadwal tetap dapat disimpan sebagai draf.
+   */
+  blockers?: readonly string[];
+  /** Tindakan tambahan di baris alat (mis. impor TS). */
+  toolbar?: React.ReactNode;
+  save: (
+    schedule: Schedule,
+    basis: BasisSnapshot,
+  ) => Promise<{ ok: boolean; message: string }>;
+}
+
 export function ScheduleWorkspace({
   project,
   rabRows,
   onOpenCco,
   variant,
+  persistence,
 }: {
   project: RabProject;
   /** RAB tersimpan (sumber tunggal item, kode, struktur dan bobot). */
   rabRows: RabRow[];
   onOpenCco: () => void;
   variant?: ScheduleVariant;
+  persistence?: SchedulePersistence;
 }) {
-  const input = variant?.calendar ?? calendarInput(project.slug);
+  const input =
+    persistence?.calendar ?? variant?.calendar ?? calendarInput(project.slug);
   const cal = useMemo(() => (input ? buildCalendar(input) : null), [input]);
   if (!cal || !cal.ok)
     return (
@@ -142,6 +179,7 @@ export function ScheduleWorkspace({
       calendar={cal.calendar}
       onOpenCco={onOpenCco}
       variant={variant}
+      persistence={persistence}
     />
   );
 }
@@ -165,21 +203,25 @@ function ScheduleEditor({
   calendar,
   onOpenCco,
   variant,
+  persistence,
 }: {
   project: RabProject;
   rabRows: RabRow[];
   calendar: ContractCalendar;
   onOpenCco: () => void;
   variant?: ScheduleVariant;
+  persistence?: SchedulePersistence;
 }) {
   const slug = project.slug;
   const version = project.contract.version;
   // Kunci penyimpanan: versi kontrak, atau versi revisi milik draf perubahan.
   const stateVersion = variant?.stateVersion ?? version;
   const stateKey = scheduleStateKey(slug, stateVersion);
-  const editable = variant
-    ? variant.editable
-    : project.contract.status === "draf";
+  const editable = persistence
+    ? persistence.editable
+    : variant
+      ? variant.editable
+      : project.contract.status === "draf";
   const desktop = useMediaQuery("(min-width: 768px)");
   const wide = useMediaQuery("(min-width: 1024px)");
   const coarse = useMediaQuery("(pointer: coarse)");
@@ -190,7 +232,20 @@ function ScheduleEditor({
     [rabRows, project.contract],
   );
   const rowIds = useMemo(() => rabRows.map((r) => r.id), [rabRows]);
-  const saved = useSavedSchedule(slug, stateVersion, rowIds, variant?.initial);
+  const local = useSavedSchedule(slug, stateVersion, rowIds, variant?.initial);
+  const db = persistence?.saved;
+  const dbSaved = useMemo(
+    () =>
+      db
+        ? {
+            schedule: deserializeSchedule(db.entries),
+            basis: readSnapshot(db.basis),
+            savedAt: db.savedAt,
+          }
+        : null,
+    [db],
+  );
+  const saved = dbSaved ?? local;
   const editor = useScheduleEditor(stateKey, saved.schedule, basis);
   const schedule = editor.schedule;
 
@@ -211,7 +266,8 @@ function ScheduleEditor({
   const [full, setFull] = useState(false);
   const [selection, setSelection] = useState<GridSelection | null>(null);
   const [rangeMode, setRangeMode] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(persistence?.initialNotice ?? "");
+  const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<{
     id: string;
     week: number | null;
@@ -240,12 +296,17 @@ function ScheduleEditor({
     () => (editable ? syncReport(basis, saved.basis, schedule) : null),
     [editable, basis, saved.basis, schedule],
   );
-  const syncPending = !!sync?.pending;
+  const syncPending =
+    !!sync?.pending || (editable && !!persistence?.rabChanged);
+  // Realisasi resmi dari database menyusul modul pengesahan (T07).
   const realization = useMemo(
-    () => officialCumulative(slug, version, W),
-    [slug, version, W],
+    () => (persistence ? null : officialCumulative(slug, version, W)),
+    [persistence, slug, version, W],
   );
-  const currentWeek = weekOfDate(calendar, SIM_REFERENCE_DATE);
+  const currentWeek = weekOfDate(
+    calendar,
+    persistence?.referenceDate ?? SIM_REFERENCE_DATE,
+  );
   const rect = selectionRect(visible, selection);
   const targets = editable ? selectedTargets(visible, rect) : [];
   const multi = rect != null && (rect.r0 !== rect.r1 || rect.w0 !== rect.w1);
@@ -453,6 +514,26 @@ function ScheduleEditor({
       );
       return;
     }
+    if (persistence) {
+      if (saving) return;
+      setSaving(true);
+      const ready = !summary.ready
+        ? " Jadwal belum lengkap."
+        : persistence.blockers?.length
+          ? " Jadwal lengkap; aktivasi menunggu identitas kontrak."
+          : " Jadwal siap diaktivasi.";
+      void persistence
+        .save(
+          schedule,
+          basisSnapshot(basis, { previous: saved.basis, schedule }),
+        )
+        .then((r) => {
+          if (r.ok) editor.markSaved();
+          setNotice(r.ok ? `${r.message}${ready}` : r.message);
+        })
+        .finally(() => setSaving(false));
+      return;
+    }
     try {
       const at = saveScheduleDraft(
         slug,
@@ -539,6 +620,10 @@ function ScheduleEditor({
     ? sync.changes.filter((c) => c.kind === "dihapus").length
     : 0;
 
+  // Siap aktivasi: jadwal lengkap dan tidak ada syarat lain yang tertunda.
+  const blockers = persistence?.blockers ?? [];
+  const ready = summary.ready && blockers.length === 0;
+
   // -------------------------------------------------------------- bagian UI
   const readiness = (
     <Popover>
@@ -548,7 +633,7 @@ function ScheduleEditor({
           data-testid="kesiapan"
           className={cn(
             "inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium whitespace-nowrap pointer-coarse:min-h-9",
-            !editable || summary.ready
+            !editable || ready
               ? "border-success/30 bg-success-soft text-success"
               : blocked
                 ? "border-danger/30 bg-danger-soft text-danger"
@@ -557,16 +642,18 @@ function ScheduleEditor({
         >
           {!editable ? (
             <Lock aria-hidden className="size-3.5" />
-          ) : summary.ready ? (
+          ) : ready ? (
             <CircleCheck aria-hidden className="size-3.5" />
           ) : (
             <TriangleAlert aria-hidden className="size-3.5" />
           )}
           {!editable
-            ? (variant?.readOnlyLabel ?? "Jadwal aktif • terkunci")
+            ? (variant?.readOnlyLabel ??
+              persistence?.readOnlyLabel ??
+              "Jadwal aktif • terkunci")
             : syncPending
               ? "Perlu ditinjau"
-              : summary.ready
+              : ready
                 ? "Siap diaktivasi"
                 : "Belum siap diaktivasi"}
         </button>
@@ -575,11 +662,13 @@ function ScheduleEditor({
         <p className="text-sm font-semibold">Kesiapan aktivasi jadwal</p>
         {!editable ? (
           <p className="text-[13px]">
-            {variant?.hideCcoLink
-              ? "Versi jadwal ini sudah tercatat pada dokumen perubahan dan hanya dapat dibaca."
-              : "Jadwal kontrak aktif hanya dapat dibaca. Perubahan melalui revisi jadwal atau CCO & Addendum."}
+            {persistence
+              ? persistence.readOnlyNote
+              : variant?.hideCcoLink
+                ? "Versi jadwal ini sudah tercatat pada dokumen perubahan dan hanya dapat dibaca."
+                : "Jadwal kontrak aktif hanya dapat dibaca. Perubahan melalui revisi jadwal atau CCO & Addendum."}
           </p>
-        ) : summary.ready && !syncPending ? (
+        ) : ready && !syncPending ? (
           <p className="text-[13px]">
             Seluruh pekerjaan wajib tepat 100% tanpa kesalahan; total kontribusi
             tepat 100%.
@@ -595,6 +684,9 @@ function ScheduleEditor({
             {summary.reasons.map((r) => (
               <li key={r}>{r}</li>
             ))}
+            {blockers.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
           </ul>
         )}
       </PopoverContent>
@@ -603,18 +695,19 @@ function ScheduleEditor({
 
   // Akses perubahan jadwal aktif: di baris alat (bukan di ringkasan) agar
   // tidak menumpuk dengan total dan status kesiapan.
-  const ccoLink =
-    !editable && !variant?.hideCcoLink ? (
-      <button
-        type="button"
-        onClick={onOpenCco}
-        aria-label="Buka CCO & Addendum"
-        className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline"
-      >
-        {wide ? "Buka CCO & Addendum" : "CCO & Addendum"}
-        <ArrowRight aria-hidden className="size-3.5" />
-      </button>
-    ) : null;
+  const ccoLink = persistence ? (
+    (persistence.toolbar ?? null)
+  ) : !editable && !variant?.hideCcoLink ? (
+    <button
+      type="button"
+      onClick={onOpenCco}
+      aria-label="Buka CCO & Addendum"
+      className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline"
+    >
+      {wide ? "Buka CCO & Addendum" : "CCO & Addendum"}
+      <ArrowRight aria-hidden className="size-3.5" />
+    </button>
+  ) : null;
 
   const totalText =
     summary.total == null ? "\u2014" : `${formatPct(summary.total)}%`;
@@ -821,11 +914,11 @@ function ScheduleEditor({
         Batalkan
       </Button>
       <Button
-        disabled={!needsSave || blocked}
+        disabled={!needsSave || blocked || saving}
         title={blocked ? "Perbaiki kesalahan sebelum menyimpan" : undefined}
         onClick={save}
       >
-        Simpan draf
+        {saving ? "Menyimpan…" : "Simpan draf"}
       </Button>
     </>
   ) : null;

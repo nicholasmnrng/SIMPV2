@@ -21,8 +21,9 @@ export function messageForDbError(error: DbError, fallback: string): string {
     case "23505":
       return "Kode sudah dipakai. Gunakan kode lain.";
     case "23514":
-      // Aktivasi proyek (trigger T02) berpesan sendiri; selainnya constraint bawaan.
-      return message.includes("PIC")
+      // Aktivasi proyek (trigger T02/T05, PR-06) berpesan sendiri; selainnya constraint bawaan.
+      return message.includes("PIC") ||
+        message.startsWith("Proyek belum dapat diaktifkan")
         ? message
         : "Isian tidak memenuhi aturan penugasan. Periksa peran dan tanggal.";
     default:

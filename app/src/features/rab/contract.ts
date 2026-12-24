@@ -25,6 +25,7 @@ export interface ContractData {
   identity: Record<IdentityField, string>;
   identityRevision: number;
   version: {
+    id: string;
     label: string;
     versionNo: number;
     taxLabel: string;
@@ -189,6 +190,7 @@ export async function loadContract(code: string): Promise<ContractState> {
       },
       identityRevision: c.revision,
       version: {
+        id: version.id,
         label: version.label,
         versionNo: version.version_no,
         taxLabel: version.tax_label,

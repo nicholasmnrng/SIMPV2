@@ -12,6 +12,7 @@ import {
   createUser,
   type Db,
   runTag,
+  prepareActivation,
   serviceClient,
   signedInClient,
   wibDate,
@@ -154,6 +155,8 @@ describe("tim proyek: PIC, penugasan dan arsip", () => {
     const noPic = await setStatus("admin", "aktif", "", projects.b);
     expect(noPic.error?.code).toBe("23514");
 
+    // Syarat kontrak PR-06 dilengkapi; yang diuji di sini hak dan PIC.
+    await prepareActivation(admin, projects.a);
     const ok = await setStatus("admin", "aktif");
     expect(ok.error).toBeNull();
     expect(ok.data).toBe("aktif");

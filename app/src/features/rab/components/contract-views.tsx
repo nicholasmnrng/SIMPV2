@@ -5,7 +5,11 @@ import type * as React from "react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatEventTime } from "@/features/team/history";
 import { formatDateLong } from "@/lib/format";
-import { type ContractData, loadContract } from "../contract";
+import {
+  type ContractData,
+  type ContractState,
+  loadContract,
+} from "../contract";
 import {
   durationDays,
   IDENTITY_FIELDS,
@@ -26,10 +30,11 @@ function Notice({ title, children }: { title: string; children: string }) {
   );
 }
 
-/** Muat kontrak; null = tampilkan pemberitahuan yang dikembalikan. */
-async function load(code: string): Promise<ContractData | React.ReactElement> {
-  const state = await loadContract(code);
-  switch (state.kind) {
+/** Pemberitahuan untuk state selain "ok" (dipakai juga halaman Jadwal). */
+export function stateNotice(
+  kind: Exclude<ContractState["kind"], "ok">,
+): React.ReactElement {
+  switch (kind) {
     case "signed-out":
       redirect("/masuk");
     case "unconfigured":
@@ -57,12 +62,16 @@ async function load(code: string): Promise<ContractData | React.ReactElement> {
           proyek.
         </Notice>
       );
-    case "ok":
-      return state.data;
   }
 }
 
-function lockedNote(d: ContractData): string {
+/** Muat kontrak; elemen = tampilkan pemberitahuan yang dikembalikan. */
+async function load(code: string): Promise<ContractData | React.ReactElement> {
+  const state = await loadContract(code);
+  return state.kind === "ok" ? state.data : stateNotice(state.kind);
+}
+
+export function lockedNote(d: ContractData): string {
   if (d.project.status === "arsip")
     return "Proyek diarsipkan dan hanya dapat dibaca.";
   if (d.locked)
@@ -70,12 +79,12 @@ function lockedNote(d: ContractData): string {
   return "Hanya Administrator dan Team Leader proyek ini yang dapat mengubah kontrak dan RAB.";
 }
 
-function Header({
+export function Header({
   d,
   current,
 }: {
   d: ContractData;
-  current: "kontrak" | "rab";
+  current: "kontrak" | "rab" | "jadwal";
 }) {
   const base = `/akun/proyek/${encodeURIComponent(d.project.code)}`;
   const tab = (href: string, label: string, active: boolean) => (
@@ -110,6 +119,7 @@ function Header({
         {tab("/akun", "← Proyek saya", false)}
         {tab(`${base}/kontrak`, "Identitas kontrak", current === "kontrak")}
         {tab(`${base}/rab`, "RAB", current === "rab")}
+        {tab(`${base}/jadwal`, "Jadwal", current === "jadwal")}
         {tab(base, "Tim proyek", false)}
       </nav>
     </header>
@@ -155,7 +165,7 @@ export async function ContractIdentityView({ code }: { code: string }) {
         </p>
         <p className={missing.length ? "text-warning" : "text-success"}>
           {missing.length
-            ? `Masih perlu dilengkapi: ${missing.map((f) => IDENTITY_LABEL[f]).join(", ")}.`
+            ? `Masih perlu dilengkapi: ${missing.map((f) => IDENTITY_LABEL[f]).join(", ")}. Draf tetap dapat disimpan; proyek baru dapat diaktivasi setelah identitas lengkap.`
             : "Identitas kontrak lengkap."}
         </p>
       </section>

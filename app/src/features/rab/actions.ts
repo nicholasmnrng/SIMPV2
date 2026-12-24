@@ -1,6 +1,5 @@
 "use server";
 
-import { createHash } from "node:crypto";
 import { refresh } from "next/cache";
 import {
   type DbError,
@@ -19,6 +18,7 @@ import {
 } from "./contract-input";
 import { analyzeWorkbook } from "./import/office-format";
 import type { ImportAnalysis } from "./import/types";
+import { canImport, importAccessMessage, readUpload } from "./upload";
 
 /*
  * Tindakan kontrak dan RAB. Isian divalidasi di sini; hak, status proyek,
@@ -37,8 +37,6 @@ export type PreviewResult =
   | { status: "ok"; analysis: ImportAnalysis }
   | { status: "error"; message: string };
 
-/** Batas berkas impor (sesuai experimental.serverActions.bodySizeLimit). */
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const UNCONFIGURED = "Layanan belum dikonfigurasi.";
 
 function dbMessage(error: DbError, fallback: string): string {
@@ -142,33 +140,6 @@ export async function saveRabRows(input: unknown): Promise<RabActionResult> {
   return { status: "ok", message: "Draf RAB tersimpan." };
 }
 
-async function readUpload(
-  data: FormData,
-): Promise<
-  | { ok: true; bytes: Uint8Array; name: string; sha256: string }
-  | { ok: false; message: string }
-> {
-  const file = data.get("file");
-  if (!(file instanceof File) || file.size === 0)
-    return { ok: false, message: "Pilih berkas Excel (.xlsx)." };
-  if (file.size > MAX_FILE_BYTES)
-    return {
-      ok: false,
-      message:
-        "Berkas lebih dari 10 MB. Hapus gambar atau sheet yang tidak diperlukan lalu coba lagi.",
-    };
-  if (/\.xls$/i.test(file.name))
-    return {
-      ok: false,
-      message: "Format .xls lama belum didukung. Simpan ulang sebagai .xlsx.",
-    };
-  if (!/\.xlsx$/i.test(file.name))
-    return { ok: false, message: "Gunakan berkas Excel berakhiran .xlsx." };
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  return { ok: true, bytes, name: file.name.slice(0, 200), sha256 };
-}
-
 function analyze(
   upload: { bytes: Uint8Array; name: string; sha256: string },
   sheet: string | null,
@@ -186,35 +157,11 @@ function analyze(
   }
 }
 
-const FORBIDDEN_IMPORT =
-  "Hanya Administrator atau Team Leader proyek ini yang dapat mengimpor RAB.";
-
 /**
- * Hak pratinjau sama dengan hak simpan: Administrator atau Team Leader aktif
- * pada proyek ini. Diperiksa sebelum berkas dibaca.
+ * Pratinjau impor: membaca berkas tanpa menulis apa pun. Hak sama dengan hak
+ * simpan (Administrator atau Team Leader aktif proyek), diperiksa sebelum
+ * berkas dibaca.
  */
-async function canImport(
-  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
-  projectId: string,
-): Promise<boolean | null> {
-  const admin = await supabase.rpc("is_admin");
-  if (admin.error) {
-    console.error("rab.import.access", admin.error.code);
-    return null;
-  }
-  if (admin.data) return true;
-  const tl = await supabase.rpc("has_project_role", {
-    p_project: projectId,
-    p_roles: ["team_leader"],
-  });
-  if (tl.error) {
-    console.error("rab.import.access", tl.error.code);
-    return null;
-  }
-  return tl.data === true;
-}
-
-/** Pratinjau impor: membaca berkas tanpa menulis apa pun. */
 export async function previewRabImport(data: FormData): Promise<PreviewResult> {
   const projectId = data.get("projectId");
   if (!isUuid(projectId))
@@ -224,13 +171,11 @@ export async function previewRabImport(data: FormData): Promise<PreviewResult> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user)
     return { status: "error", message: "Sesi berakhir. Masuk kembali." };
-  const allowed = await canImport(supabase, projectId);
-  if (allowed == null)
-    return {
-      status: "error",
-      message: "Hak akses belum dapat diperiksa. Coba lagi.",
-    };
-  if (!allowed) return { status: "error", message: FORBIDDEN_IMPORT };
+  const denied = importAccessMessage(
+    await canImport(supabase, projectId),
+    "RAB",
+  );
+  if (denied) return { status: "error", message: denied };
   const upload = await readUpload(data);
   if (!upload.ok) return { status: "error", message: upload.message };
   const sheet = data.get("sheet");
@@ -265,6 +210,13 @@ export async function commitRabImport(
     revision == null
   )
     return { status: "error", message: "Muat ulang halaman." };
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { status: "error", message: UNCONFIGURED };
+  const denied = importAccessMessage(
+    await canImport(supabase, values.projectId),
+    "RAB",
+  );
+  if (denied) return { status: "error", message: denied };
   const upload = await readUpload(data);
   if (!upload.ok) return { status: "error", message: upload.message };
   if (upload.sha256 !== values.sha256)
@@ -282,8 +234,6 @@ export async function commitRabImport(
       message: `Impor dibatalkan seluruhnya: ${analysis.errorCount} kesalahan. Data RAB tidak berubah.`,
     };
 
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return { status: "error", message: UNCONFIGURED };
   const version = await loadVersion(supabase, values.projectId);
   if (!version)
     return {

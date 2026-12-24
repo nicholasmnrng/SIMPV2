@@ -124,3 +124,119 @@ export function wibDate(offsetDays = 0): string {
     day: "2-digit",
   }).format(now);
 }
+
+/**
+ * Lengkapi syarat aktivasi PR-06 (T05) dengan data sintetis lewat peran
+ * layanan: identitas PR-01 dan periode kontrak, RAB minimal bila kosong, dan jadwal tepat 100%
+ * untuk setiap pekerjaan bernilai. Dipakai tes yang menguji aktivasi dari sisi
+ * lain (PIC, RLS, status) agar tetap melewati pemeriksaan kontrak.
+ */
+export async function prepareActivation(db: Db, projectId: string) {
+  const fail = (what: string, e: { message: string } | null) => {
+    if (e) throw new Error(`prepareActivation ${what}: ${e.message}`);
+  };
+  const version = await db
+    .from("contract_versions")
+    .select(
+      "id, contract_id, start_date, end_date, document_number, document_date, tax_rate, official_value",
+    )
+    .eq("project_id", projectId)
+    .eq("status", "draf")
+    .single();
+  fail("versi", version.error);
+  const v = version.data!;
+  // Identitas PR-01 sintetis untuk isian yang masih kosong (syarat aktivasi).
+  const hasPeriod = v.start_date && v.end_date;
+  fail(
+    "identitas versi",
+    (
+      await db
+        .from("contract_versions")
+        .update({
+          start_date: hasPeriod ? v.start_date : wibDate(-7),
+          end_date: hasPeriod ? v.end_date : wibDate(60),
+          document_number: v.document_number ?? "UJI/AKT/001",
+          document_date: v.document_date ?? wibDate(-14),
+          tax_rate: v.tax_rate ?? 11,
+          official_value: v.official_value ?? 1_110_000,
+        })
+        .eq("id", v.id)
+    ).error,
+  );
+  const contract = await db
+    .from("contracts")
+    .select("location, fiscal_year, agency, consultant, contractor")
+    .eq("id", v.contract_id)
+    .single();
+  fail("kontrak", contract.error);
+  const c = contract.data!;
+  fail(
+    "identitas kontrak",
+    (
+      await db
+        .from("contracts")
+        .update({
+          location: c.location ?? "Kabupaten Uji",
+          fiscal_year: c.fiscal_year ?? 2027,
+          agency: c.agency ?? "Dinas Uji",
+          consultant: c.consultant ?? "Konsultan Uji",
+          contractor: c.contractor ?? "Kontraktor Uji",
+        })
+        .eq("id", v.contract_id)
+    ).error,
+  );
+  const items = await db
+    .from("item_versions")
+    .select("work_item_id, volume::text, unit_price::text")
+    .eq("contract_version_id", v.id)
+    .eq("kind", "item");
+  fail("item", items.error);
+  let rows = items.data ?? [];
+  if (rows.length === 0) {
+    const w = await db
+      .from("work_items")
+      .insert({ project_id: projectId })
+      .select("id")
+      .single();
+    fail("pekerjaan", w.error);
+    fail(
+      "rab",
+      (
+        await db.from("item_versions").insert({
+          contract_version_id: v.id,
+          work_item_id: w.data!.id,
+          project_id: projectId,
+          kind: "item",
+          position: 0,
+          code: "1",
+          description: "Pekerjaan uji aktivasi",
+          unit: "ls",
+          volume: 1,
+          unit_price: 1_000_000,
+        })
+      ).error,
+    );
+    rows = [{ work_item_id: w.data!.id, volume: "1", unit_price: "1000000" }];
+  }
+  const plan = await db
+    .from("plans")
+    .select("id")
+    .eq("contract_version_id", v.id)
+    .single();
+  fail("jadwal", plan.error);
+  fail(
+    "hapus target",
+    (await db.from("plan_targets").delete().eq("plan_id", plan.data!.id)).error,
+  );
+  const targets = rows
+    .filter((r) => Number(r.volume) * Number(r.unit_price) > 0)
+    .map((r) => ({
+      plan_id: plan.data!.id,
+      project_id: projectId,
+      work_item_id: r.work_item_id,
+      week: 1,
+      proportion: 100,
+    }));
+  if (targets.length)
+    fail("target", (await db.from("plan_targets").insert(targets)).error);
+}

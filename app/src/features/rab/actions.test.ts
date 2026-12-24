@@ -14,7 +14,8 @@ vi.mock("@/shared/supabase/server", () => ({
   createSupabaseServerClient: async () => ({ rpc, auth: { getUser } }),
 }));
 
-const { previewRabImport } = await import("./actions");
+const { commitRabImport, previewRabImport } = await import("./actions");
+const schedule = await import("@/features/schedule/actions");
 
 const PROJECT = "11111111-2222-4333-8444-555555555555";
 const NO_FILE = "Pilih berkas Excel (.xlsx).";
@@ -96,6 +97,49 @@ describe("previewRabImport: hak akses", () => {
     expect(res).toEqual({
       status: "error",
       message: "Hak akses belum dapat diperiksa. Coba lagi.",
+    });
+  });
+});
+
+describe("simpan impor dan impor TS: hak diperiksa sebelum berkas dibaca", () => {
+  const commitForm = () => {
+    const fd = form();
+    fd.set("expectedRevision", "0");
+    fd.set("operationId", "21111111-2222-4333-8444-555555555555");
+    return fd;
+  };
+
+  it("simpan impor RAB menolak non-TL sebelum membaca berkas", async () => {
+    roles(false, false);
+    expect(await commitRabImport(commitForm())).toEqual({
+      status: "error",
+      message: FORBIDDEN,
+    });
+    roles(false, true);
+    expect(await commitRabImport(commitForm())).toEqual({
+      status: "error",
+      message: NO_FILE,
+    });
+  });
+
+  it("pratinjau dan simpan impor TS memakai hak yang sama", async () => {
+    const denied = {
+      status: "error",
+      message:
+        "Hanya Administrator atau Team Leader proyek ini yang dapat mengimpor jadwal.",
+    };
+    roles(false, false);
+    expect(await schedule.previewScheduleImport(form())).toEqual(denied);
+    expect(await schedule.commitScheduleImport(commitForm())).toEqual(denied);
+    roles(true, false);
+    expect(await schedule.previewScheduleImport(form())).toEqual({
+      status: "error",
+      message: NO_FILE,
+    });
+    getUser.mockResolvedValue({ data: { user: null } });
+    expect(await schedule.previewScheduleImport(form())).toEqual({
+      status: "error",
+      message: "Sesi berakhir. Masuk kembali.",
     });
   });
 });

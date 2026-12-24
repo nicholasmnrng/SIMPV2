@@ -30,7 +30,7 @@ const PREVIEW_ROWS = 200;
 
 type Step = "pilih" | "pratinjau";
 
-function IssueTable({
+export function IssueTable({
   issues,
   label,
 }: {

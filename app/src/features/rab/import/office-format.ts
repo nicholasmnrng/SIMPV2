@@ -508,7 +508,7 @@ function range(from: number, to: number): number[] {
 }
 
 /** Sheet jadwal (TS): kolom "Mg n" tanpa harga satuan. */
-function isScheduleSheet(sheet: XlsxSheet): boolean {
+export function isScheduleSheet(sheet: XlsxSheet): boolean {
   const h = findHeader(sheet);
   return Boolean(h && h.weeks.length > 0 && h.price == null);
 }
@@ -524,21 +524,67 @@ function isScheduleFooter(text: string): boolean {
 /** Toleransi relatif jumlah bobot mingguan terhadap bobot item (galat double Excel). */
 const TARGET_TOLERANCE = 1e-9;
 
+/** Satu pekerjaan pada sheet TS (kode lengkap dan sel bobot per minggu). */
+export interface TsLine {
+  path: string;
+  row: number;
+  weight: CellValue | undefined;
+  /** Sel minggu ke-1..n (urutan kolom "Mg n"). */
+  weeks: (CellValue | undefined)[];
+}
+
+/** Baris ringkasan TS (rencana atau kumulatif rencana) per minggu. */
+export interface TsFooter {
+  row: number;
+  weeks: (CellValue | undefined)[];
+}
+
+export interface TsSheet {
+  sheet: string;
+  noCol: string;
+  weightCol: string;
+  /** Kolom Excel minggu ke-1..n, mis. ["F", "G", …]. */
+  weekCols: string[];
+  items: TsLine[];
+  plan: TsFooter | null;
+  cumulative: TsFooter | null;
+}
+
+/** Nomor minggu dari label header "Mg n" / "Minggu n". */
+function weekLabelNumber(sheet: XlsxSheet, h: HeaderInfo, col: number) {
+  const name = columnName(col);
+  for (let rr = h.row; rr < h.row + HEADER_BLOCK; rr++) {
+    const m = /^(?:MG|MINGGU)\s*(\d+)$/.exec(
+      headerLabel(cellsOf(sheet, rr).get(name)),
+    );
+    if (m) return Number(m[1]);
+  }
+  return null;
+}
+
 /**
- * Periksa target TS: setiap pekerjaan RAB punya baris TS dan jumlah bobot
- * mingguannya tepat sama dengan bobot item (100% progres item). Jadwal belum
- * disimpan pada T04; penyimpanan dan pemetaan tanggal di tahap Jadwal (T05).
+ * Baca sheet TS: hierarki dari kode, bobot pekerjaan dan sel minggu, serta
+ * baris RENCANA dan KUMULATIF RENCANA bila ada (pembanding Excel, PR-03).
+ * Kesalahan struktur (kode, urutan minggu) masuk ke issues.
  */
-export function checkScheduleSheet(
-  sheet: XlsxSheet,
-  rab: RabSheetResult,
-  issues: Issues,
-): ScheduleCheck | null {
+export function readTsSheet(sheet: XlsxSheet, issues: Issues): TsSheet | null {
   const h = findHeader(sheet);
   if (!h || h.weeks.length === 0) return null;
   const firstWeek = h.weeks[0] ?? 0;
   const weightCol = firstWeek - 1;
   const descCols = range(h.description, weightCol);
+  h.weeks.forEach((c, i) => {
+    const n = weekLabelNumber(sheet, h, c);
+    if (n !== i + 1)
+      issues.push({
+        level: "error",
+        sheet: sheet.name,
+        cell: `${columnName(c)}${h.row}`,
+        value: n == null ? null : `Mg ${n}`,
+        problem: "Kolom minggu TS tidak berurutan",
+        hint: `Urutkan kolom minggu mulai Mg 1; kolom ke-${i + 1} seharusnya Mg ${i + 1}.`,
+      });
+  });
   const body = bodyRows(sheet, h, [h.no, ...descCols], isScheduleFooter);
   const dataRows = body.rows.filter((r) => r > h.row + 1);
   const descCol = dataColumn(sheet, h.description, weightCol, dataRows, false);
@@ -567,101 +613,86 @@ export function checkScheduleSheet(
     unitPrice: "",
   }));
   const tsPaths = codePaths(tsRows);
+  const weekCols = h.weeks.map((c) => columnName(c));
+  const weightName = columnName(weightCol);
+  const items: TsLine[] = tree
+    .filter((t) => t.kind === "item")
+    .map((t) => {
+      const cells = cellsOf(sheet, t.line.row);
+      return {
+        path: tsPaths.get(t.id) ?? t.line.code,
+        row: t.line.row,
+        weight: cells.get(weightName),
+        weeks: weekCols.map((c) => cells.get(c)),
+      };
+    });
+
+  let plan: TsFooter | null = null;
+  let cumulative: TsFooter | null = null;
+  for (const r of rowNumbers(sheet)) {
+    if (r <= (body.stop ?? body.rows.at(-1) ?? h.row) - 1) continue;
+    const cells = cellsOf(sheet, r);
+    const label = descCols
+      .map((c) => headerLabel(cells.get(columnName(c))))
+      .find((t) => t !== "");
+    if (!label) continue;
+    const footer = { row: r, weeks: weekCols.map((c) => cells.get(c)) };
+    if (/^(KOMULATIF|KUMULATIF)\s+RENCANA/.test(label)) cumulative ??= footer;
+    else if (/^RENCANA/.test(label)) plan ??= footer;
+  }
+  return {
+    sheet: sheet.name,
+    noCol: columnName(h.no),
+    weightCol: weightName,
+    weekCols,
+    items,
+    plan,
+    cumulative,
+  };
+}
+
+/** Angka sel TS; null = kosong; NaN = bukan angka. */
+export function tsNumber(v: CellValue | undefined): number | null {
+  if (!v || cellText(v) === "") return null;
+  return v.kind === "number" ? Number(v.raw) : NaN;
+}
+
+/**
+ * Periksa target TS: setiap pekerjaan RAB punya baris TS dan jumlah bobot
+ * mingguannya tepat sama dengan bobot item (100% progres item). Penyimpanan
+ * jadwal dan pemetaan tanggal dilakukan dari halaman Jadwal (T05).
+ */
+export function checkScheduleSheet(
+  sheet: XlsxSheet,
+  rab: RabSheetResult,
+  issues: Issues,
+): ScheduleCheck | null {
+  const ts = readTsSheet(sheet, issues);
+  if (!ts) return null;
   const rabPaths = codePaths(rab.rows);
   const rabItems = new Map<string, RabRow>();
   for (const r of rab.rows)
     if (r.kind === "item")
       rabItems.set((rabPaths.get(r.id) ?? "").toUpperCase(), r);
 
-  const weightName = columnName(weightCol);
   const seen = new Set<string>();
   let checked = 0;
-  for (const t of tree) {
-    if (t.kind !== "item") continue;
-    const path = tsPaths.get(t.id) ?? t.line.code;
-    const key = path.toUpperCase();
-    const cells = cellsOf(sheet, t.line.row);
+  for (const line of ts.items) {
+    const key = line.path.toUpperCase();
     if (!rabItems.has(key)) {
       issues.push({
         level: "error",
         sheet: sheet.name,
-        cell: `${columnName(h.no)}${t.line.row}`,
-        value: path,
-        problem: `Pekerjaan ${path} tidak ada di RAB`,
+        cell: `${ts.noCol}${line.row}`,
+        value: line.path,
+        problem: `Pekerjaan ${line.path} tidak ada di RAB`,
         hint: "Samakan nomor pekerjaan TS dengan sheet RAB.",
       });
       continue;
     }
     seen.add(key);
     checked++;
-    const weightCell = cells.get(weightName);
-    const weight = weightCell?.kind === "number" ? Number(weightCell.raw) : NaN;
-    if (!Number.isFinite(weight) || weight < 0) {
-      issues.push({
-        level: "error",
-        sheet: sheet.name,
-        cell: `${weightName}${t.line.row}`,
-        value: shown(weightCell),
-        problem: "Bobot pekerjaan kosong atau tidak sah",
-        hint: "Isi bobot (%) pekerjaan pada sheet TS.",
-      });
-      continue;
-    }
-    let sum = 0;
-    let bad = false;
-    for (const c of h.weeks) {
-      const name = columnName(c);
-      const v = cells.get(name);
-      if (!v) continue;
-      const n = v.kind === "number" ? Number(v.raw) : NaN;
-      if (!Number.isFinite(n) || n < 0) {
-        bad = true;
-        issues.push({
-          level: "error",
-          sheet: sheet.name,
-          cell: `${name}${t.line.row}`,
-          value: shown(v),
-          problem: Number.isFinite(n)
-            ? "Target minggu negatif"
-            : "Target minggu bukan angka",
-          hint: "Isi bobot minggu berupa angka tidak negatif atau kosongkan.",
-        });
-        continue;
-      }
-      sum += n;
-    }
-    if (bad) continue;
-    if (weight === 0) {
-      if (sum > 0)
-        issues.push({
-          level: "error",
-          sheet: sheet.name,
-          cell: `${weightName}${t.line.row}`,
-          value: "0",
-          problem: `Pekerjaan ${path} berbobot nol tetapi dijadwalkan`,
-          hint: "Periksa bobot atau kosongkan target minggunya.",
-        });
-      continue;
-    }
-    if (Math.abs(sum - weight) > TARGET_TOLERANCE * weight) {
-      const pct = (sum / weight) * 100;
-      const label = new Intl.NumberFormat("id-ID", {
-        maximumFractionDigits: 2,
-      }).format(pct);
-      const first = columnName(firstWeek);
-      const last = columnName(h.weeks.at(-1) ?? firstWeek);
-      issues.push({
-        level: "error",
-        sheet: sheet.name,
-        cell: `${weightName}${t.line.row}`,
-        value: `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 6 }).format(weight)}%`,
-        problem:
-          pct < 100
-            ? `Target pekerjaan ${path} baru ${label}% (harus 100%)`
-            : `Target pekerjaan ${path} melebihi 100% (${label}%)`,
-        hint: `Sesuaikan bobot minggu ${first}${t.line.row}:${last}${t.line.row} agar jumlahnya sama dengan bobot pekerjaan.`,
-      });
-    }
+    checkTsLine(ts, line, issues);
   }
   for (const [key, r] of rabItems) {
     if (seen.has(key)) continue;
@@ -674,7 +705,89 @@ export function checkScheduleSheet(
       hint: "Tambahkan baris pekerjaan beserta bobot mingguannya pada sheet TS.",
     });
   }
-  return { sheet: sheet.name, weeks: h.weeks.length, items: checked };
+  return { sheet: sheet.name, weeks: ts.weekCols.length, items: checked };
+}
+
+/**
+ * Periksa satu baris TS (U01): bobot sah, sel minggu angka tidak negatif dan
+ * jumlahnya tepat bobot pekerjaan (100% progres item, toleransi galat double).
+ * Mengembalikan bobot dan nilai minggu bila sah, selain itu null.
+ */
+export function checkTsLine(
+  ts: TsSheet,
+  line: TsLine,
+  issues: Issues,
+): { weight: number; weeks: (number | null)[] } | null {
+  const weight = tsNumber(line.weight) ?? NaN;
+  if (!Number.isFinite(weight) || weight < 0) {
+    issues.push({
+      level: "error",
+      sheet: ts.sheet,
+      cell: `${ts.weightCol}${line.row}`,
+      value: shown(line.weight),
+      problem: "Bobot pekerjaan kosong atau tidak sah",
+      hint: "Isi bobot (%) pekerjaan pada sheet TS.",
+    });
+    return null;
+  }
+  let sum = 0;
+  let bad = false;
+  const weeks = line.weeks.map((v, i) => {
+    const n = tsNumber(v);
+    if (n == null) return null;
+    if (!Number.isFinite(n) || n < 0) {
+      bad = true;
+      issues.push({
+        level: "error",
+        sheet: ts.sheet,
+        cell: `${ts.weekCols[i]}${line.row}`,
+        value: shown(v),
+        problem: Number.isFinite(n)
+          ? "Target minggu negatif"
+          : "Target minggu bukan angka",
+        hint: "Isi bobot minggu berupa angka tidak negatif atau kosongkan.",
+      });
+      return null;
+    }
+    sum += n;
+    return n;
+  });
+  if (bad) return null;
+  if (weight === 0) {
+    if (sum > 0) {
+      issues.push({
+        level: "error",
+        sheet: ts.sheet,
+        cell: `${ts.weightCol}${line.row}`,
+        value: "0",
+        problem: `Pekerjaan ${line.path} berbobot nol tetapi dijadwalkan`,
+        hint: "Periksa bobot atau kosongkan target minggunya.",
+      });
+      return null;
+    }
+    return { weight, weeks };
+  }
+  if (Math.abs(sum - weight) > TARGET_TOLERANCE * weight) {
+    const pct = (sum / weight) * 100;
+    const label = new Intl.NumberFormat("id-ID", {
+      maximumFractionDigits: 2,
+    }).format(pct);
+    const first = ts.weekCols[0] ?? "";
+    const last = ts.weekCols.at(-1) ?? first;
+    issues.push({
+      level: "error",
+      sheet: ts.sheet,
+      cell: `${ts.weightCol}${line.row}`,
+      value: `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 6 }).format(weight)}%`,
+      problem:
+        pct < 100
+          ? `Target pekerjaan ${line.path} baru ${label}% (harus 100%)`
+          : `Target pekerjaan ${line.path} melebihi 100% (${label}%)`,
+      hint: `Sesuaikan bobot minggu ${first}${line.row}:${last}${line.row} agar jumlahnya sama dengan bobot pekerjaan.`,
+    });
+    return null;
+  }
+  return { weight, weeks };
 }
 
 /**

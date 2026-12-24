@@ -7,6 +7,7 @@ import {
   createProject,
   createUser,
   runTag,
+  prepareActivation,
   serviceClient,
   TEST_PASSWORD,
   wibDate,
@@ -60,6 +61,7 @@ test.beforeAll(async () => {
   await member("tl", "team_leader");
   await member("ani", "inspector", true);
   await member("budi", "inspector");
+  await prepareActivation(db, project);
   const active = await db
     .from("projects")
     .update({ status: "aktif" })
