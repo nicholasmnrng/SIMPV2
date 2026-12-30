@@ -210,6 +210,405 @@ export type Database = {
           },
         ];
       };
+      daily_contributions: {
+        Row: {
+          author_id: string | null;
+          author_name: string;
+          created_at: string;
+          description: string;
+          id: string;
+          location: string;
+          project_id: string;
+          revision_id: string;
+          updated_at: string;
+          version: number;
+          volume: number | null;
+          work_item_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string | null;
+          author_name: string;
+          created_at?: string;
+          description?: string;
+          id: string;
+          location?: string;
+          project_id: string;
+          revision_id: string;
+          updated_at?: string;
+          version?: number;
+          volume?: number | null;
+          work_item_id: string;
+        };
+        Update: {
+          author_id?: string | null;
+          author_name?: string;
+          created_at?: string;
+          description?: string;
+          id?: string;
+          location?: string;
+          project_id?: string;
+          revision_id?: string;
+          updated_at?: string;
+          version?: number;
+          volume?: number | null;
+          work_item_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_contributions_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_contributions_revision_id_project_id_fkey";
+            columns: ["revision_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_revisions";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "daily_contributions_work_item_id_project_id_fkey";
+            columns: ["work_item_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "work_items";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
+      daily_issues: {
+        Row: {
+          impact: string;
+          location: string;
+          position: number;
+          problem: string;
+          project_id: string;
+          revision_id: string;
+          solution: string;
+          status: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          impact?: string;
+          location?: string;
+          position: number;
+          problem?: string;
+          project_id: string;
+          revision_id: string;
+          solution?: string;
+          status?: string | null;
+        };
+        Update: {
+          impact?: string;
+          location?: string;
+          position?: number;
+          problem?: string;
+          project_id?: string;
+          revision_id?: string;
+          solution?: string;
+          status?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_issues_revision_id_project_id_fkey";
+            columns: ["revision_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_revisions";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
+      daily_materials: {
+        Row: {
+          name: string;
+          position: number;
+          project_id: string;
+          quantity: number | null;
+          reason: string;
+          revision_id: string;
+          status: string | null;
+          unit: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          name?: string;
+          position: number;
+          project_id: string;
+          quantity?: number | null;
+          reason?: string;
+          revision_id: string;
+          status?: string | null;
+          unit?: string;
+        };
+        Update: {
+          name?: string;
+          position?: number;
+          project_id?: string;
+          quantity?: number | null;
+          reason?: string;
+          revision_id?: string;
+          status?: string | null;
+          unit?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_materials_revision_id_project_id_fkey";
+            columns: ["revision_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_revisions";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
+      daily_photos: {
+        Row: {
+          caption: string;
+          contribution_id: string;
+          created_at: string;
+          id: string;
+          name: string;
+          path: string;
+          project_id: string;
+          uploaded_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          caption?: string;
+          contribution_id: string;
+          created_at?: string;
+          id: string;
+          name: string;
+          path: string;
+          project_id: string;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          caption?: string;
+          contribution_id?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          path?: string;
+          project_id?: string;
+          uploaded_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_photos_contribution_id_project_id_fkey";
+            columns: ["contribution_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_contributions";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "daily_photos_uploaded_by_fkey";
+            columns: ["uploaded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      daily_reports: {
+        Row: {
+          contract_version_id: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          project_id: string;
+          report_date: string;
+          report_no: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          contract_version_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          project_id: string;
+          report_date: string;
+          report_no: number;
+        };
+        Update: {
+          contract_version_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          project_id?: string;
+          report_date?: string;
+          report_no?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_reports_contract_version_id_project_id_fkey";
+            columns: ["contract_version_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_versions";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "daily_reports_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_reports_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      daily_revisions: {
+        Row: {
+          condition: string | null;
+          condition_reason: string;
+          created_at: string;
+          has_issue: boolean | null;
+          has_material: boolean | null;
+          id: string;
+          notes: string;
+          project_id: string;
+          recap_version: number;
+          report_id: string;
+          revision_no: number;
+          status: Database["public"]["Enums"]["daily_status"];
+          submitted_at: string | null;
+          submitted_by: string | null;
+          submitted_name: string | null;
+          updated_at: string;
+          work_end: string | null;
+          work_start: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          condition?: string | null;
+          condition_reason?: string;
+          created_at?: string;
+          has_issue?: boolean | null;
+          has_material?: boolean | null;
+          id?: string;
+          notes?: string;
+          project_id: string;
+          recap_version?: number;
+          report_id: string;
+          revision_no?: number;
+          status?: Database["public"]["Enums"]["daily_status"];
+          submitted_at?: string | null;
+          submitted_by?: string | null;
+          submitted_name?: string | null;
+          updated_at?: string;
+          work_end?: string | null;
+          work_start?: string | null;
+        };
+        Update: {
+          condition?: string | null;
+          condition_reason?: string;
+          created_at?: string;
+          has_issue?: boolean | null;
+          has_material?: boolean | null;
+          id?: string;
+          notes?: string;
+          project_id?: string;
+          recap_version?: number;
+          report_id?: string;
+          revision_no?: number;
+          status?: Database["public"]["Enums"]["daily_status"];
+          submitted_at?: string | null;
+          submitted_by?: string | null;
+          submitted_name?: string | null;
+          updated_at?: string;
+          work_end?: string | null;
+          work_start?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_revisions_report_id_project_id_fkey";
+            columns: ["report_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_reports";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "daily_revisions_submitted_by_fkey";
+            columns: ["submitted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      daily_weather: {
+        Row: {
+          condition: string;
+          end_time: string | null;
+          period: string;
+          project_id: string;
+          revision_id: string;
+          start_time: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          condition: string;
+          end_time?: string | null;
+          period: string;
+          project_id: string;
+          revision_id: string;
+          start_time?: string | null;
+        };
+        Update: {
+          condition?: string;
+          end_time?: string | null;
+          period?: string;
+          project_id?: string;
+          revision_id?: string;
+          start_time?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_weather_revision_id_project_id_fkey";
+            columns: ["revision_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_revisions";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
+      daily_workforce: {
+        Row: {
+          headcount: number;
+          project_id: string;
+          revision_id: string;
+          role_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          headcount: number;
+          project_id: string;
+          revision_id: string;
+          role_id: string;
+        };
+        Update: {
+          headcount?: number;
+          project_id?: string;
+          revision_id?: string;
+          role_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_workforce_revision_id_project_id_fkey";
+            columns: ["revision_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_revisions";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
       item_versions: {
         Row: {
           code: string;
@@ -530,7 +929,15 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_report_photo: {
+        Args: { p_contribution: string; p_id: string; p_name: string };
+        Returns: string;
+      };
       can_see_profile: { Args: { p_target: string }; Returns: boolean };
+      can_use_report_photo: {
+        Args: { p_action: string; p_path: string };
+        Returns: boolean;
+      };
       contract_activation_issues: {
         Args: { p_project: string };
         Returns: string[];
@@ -548,7 +955,23 @@ export type Database = {
         Args: { p_end: string; p_start: string };
         Returns: number;
       };
+      daily_report_issues: { Args: { p_revision: string }; Returns: string[] };
+      delete_contribution: {
+        Args: { p_expected_version: number; p_id: string; p_revision: string };
+        Returns: string[];
+      };
+      edit_report_photo: {
+        Args: { p_caption?: string; p_id: string };
+        Returns: string;
+      };
       get_activation_issues: { Args: { p_project: string }; Returns: string[] };
+      get_item_totals: {
+        Args: { p_date: string; p_project: string };
+        Returns: {
+          before: string;
+          work_item_id: string;
+        }[];
+      };
       has_project_role: {
         Args: {
           p_project: string;
@@ -558,6 +981,7 @@ export type Database = {
       };
       in_team_operation: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_report_keeper: { Args: { p_project: string }; Returns: boolean };
       list_assignable_people: {
         Args: { p_project: string };
         Returns: {
@@ -594,6 +1018,39 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      lock_open_revision: {
+        Args: { p_revision: string };
+        Returns: {
+          condition: string | null;
+          condition_reason: string;
+          created_at: string;
+          has_issue: boolean | null;
+          has_material: boolean | null;
+          id: string;
+          notes: string;
+          project_id: string;
+          recap_version: number;
+          report_id: string;
+          revision_no: number;
+          status: Database["public"]["Enums"]["daily_status"];
+          submitted_at: string | null;
+          submitted_by: string | null;
+          submitted_name: string | null;
+          updated_at: string;
+          work_end: string | null;
+          work_start: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "daily_revisions";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      open_daily_report: {
+        Args: { p_date: string; p_project: string };
+        Returns: string;
+      };
       profile_name: { Args: { p_id: string }; Returns: string };
       save_contract_identity: {
         Args: {
@@ -602,6 +1059,22 @@ export type Database = {
           p_operation_id: string;
           p_project: string;
         };
+        Returns: number;
+      };
+      save_contribution: {
+        Args: {
+          p_description: string;
+          p_expected_version: number;
+          p_id: string;
+          p_location: string;
+          p_revision: string;
+          p_volume: string;
+          p_work_item: string;
+        };
+        Returns: number;
+      };
+      save_daily_recap: {
+        Args: { p_expected_version: number; p_recap: Json; p_revision: string };
         Returns: number;
       };
       save_rab: {
@@ -625,6 +1098,22 @@ export type Database = {
         };
         Returns: number;
       };
+      schedule_input: {
+        Args: { p_targets: Json };
+        Returns: {
+          proportion: number;
+          week: number;
+          work_item_id: string;
+        }[];
+      };
+      sent_item_totals: {
+        Args: { p_date: string; p_project: string };
+        Returns: {
+          before: number;
+          other: number;
+          work_item_id: string;
+        }[];
+      };
       set_project_status: {
         Args: {
           p_operation_id: string;
@@ -633,6 +1122,15 @@ export type Database = {
           p_status: Database["public"]["Enums"]["project_status"];
         };
         Returns: Database["public"]["Enums"]["project_status"];
+      };
+      submit_daily_report: {
+        Args: {
+          p_expected_recap: number;
+          p_operation_id: string;
+          p_revision: string;
+          p_seen: Json;
+        };
+        Returns: Database["public"]["Enums"]["daily_status"];
       };
       transfer_pic: {
         Args: {
@@ -649,6 +1147,8 @@ export type Database = {
     };
     Enums: {
       contract_version_status: "draf" | "aktif";
+      daily_status:
+        "draf" | "menunggu-persetujuan" | "perlu-revisi" | "disetujui";
       plan_status: "draf" | "acuan";
       project_role: "team_leader" | "inspector" | "engineer" | "owner";
       project_status: "draf" | "aktif" | "arsip";
@@ -784,6 +1284,12 @@ export const Constants = {
   public: {
     Enums: {
       contract_version_status: ["draf", "aktif"],
+      daily_status: [
+        "draf",
+        "menunggu-persetujuan",
+        "perlu-revisi",
+        "disetujui",
+      ],
       plan_status: ["draf", "acuan"],
       project_role: ["team_leader", "inspector", "engineer", "owner"],
       project_status: ["draf", "aktif", "arsip"],

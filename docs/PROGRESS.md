@@ -1,12 +1,12 @@
 # Catatan pengerjaan SIMP 2.0
 
-Status terkini: T05 selesai dan di-commit setelah review bersyarat (2026-12-25). Detail: docs/history/T05.md. T04 ditutup (ff9ded6).
+Status terkini: T06 selesai, diuji dan di-commit (2026-12-31). Detail: docs/history/T06.md. T05 ditutup (367704b).
 
-- Bukti T05: jadwal di DB (`plans`/`plan_targets`, `save_schedule`), impor sheet TS dengan pembanding Excel, aktivasi mensyaratkan identitas PR-01 + RAB + jadwal tepat 100% lalu membekukan versi kontrak dan jadwal terakhir sebagai acuan (PR-06).
-- Uji: Vitest 211/211, test:db 39/39 (termasuk regresi otorisasi impor RAB T04), lint, typecheck, format:check, build lulus; migrasi 2× identik. Playwright schedule-db 5/5, rab-import + team 10/10; screenshot docs/review/T05/.
-- Kelompok empat minggu hanya tampilan; periode bulanan resmi mengikuti PG-07 (K2 usulan). Galat db lint `extensions.apply_pg_net_grants` berasal dari image Supabase.
-- Lokal: Supabase SIMP port 553xx; stack lain (543xx) tidak disentuh.
-- Pending: pengelompokan bulan dari header TS; realisasi sementara (T07) dan resmi (T08); revisi jadwal/CCO (T09); optimasi seleksi rentang grid dan uji 320 × 58 (T14); pemetaan kolom manual dan .xls; item pending T03.
-- Hambatan: allowlist lean-ctx memblokir `node -e`, `cmp` dan sebagian PowerShell (pakai skrip di scratchpad). test:db sesekali gagal memuat semua file sekaligus (tanpa tes berjalan); ulang sekali lulus.
-- File kunci: app/supabase/migrations/20261226000000_schedule_plans.sql, app/src/features/schedule/{plan,actions,targets,ts-import}.ts, app/src/features/schedule/components/, app/src/features/rab/upload.ts, app/e2e/schedule-db.spec.ts.
-- Tahap berikut: T06 setelah persetujuan pengguna.
+- Bukti T06: U02–U04 dengan dua akun (satu laporan, 50 + 35 = 85 m, ganti PIC, draf tanpa foto, unggah ulang). Keputusan Team Leader pada U04 menyusul di T07.
+- Uji: Vitest 222/222, test:db 55/55, lint, typecheck, format:check, build lulus; Playwright T06 7/7, terkait 50/50; screenshot docs/review/T06/.
+- Lokal: Supabase SIMP port 553xx; stack lain (543xx) tidak disentuh. `.env.local` diisi dari `npx supabase status -o env`.
+- Pending: item T06 (lihat riwayat); pengelompokan bulan TS; realisasi (T07/T08); revisi jadwal/CCO (T09); optimasi grid 320 × 58 (T14); pemetaan kolom manual dan .xls; item pending T03.
+- Tindak lanjut T06: (1) T07 tombol Setujui dan Minta Revisi; (2) sebelum/di T07 periksa halaman lain untuk isian sebelum hidrasi yang tidak tersimpan (pola perbaikan: `useHydrated`, DbReportForm); (3) T13 simpan isian belum terkirim saat halaman ditutup; (4) T13 uji HP dan kamera nyata; (5) tanyakan kantor (K6) apakah GPS foto diperlukan sebagai bukti, karena kompresi menghapusnya.
+- Hambatan: jalankan Vitest dari `C:\` (huruf besar), bukan `c:\`. Uji 320 × 58 sensitif beban, jalankan sendiri.
+- File kunci: app/supabase/migrations/20261231000000_daily_reports.sql, app/src/features/reports/{sync,daily,daily-actions}.ts, app/src/features/inspector/use-report-sync.ts, app/src/features/inspector/components/{report-form-view,db-report-form,db-report-views}.tsx, app/e2e/daily-reports.spec.ts.
+- Tahap berikut: T07 setelah persetujuan pengguna.

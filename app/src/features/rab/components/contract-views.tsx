@@ -84,7 +84,7 @@ export function Header({
   current,
 }: {
   d: ContractData;
-  current: "kontrak" | "rab" | "jadwal";
+  current: "kontrak" | "rab" | "jadwal" | "laporan";
 }) {
   const base = `/akun/proyek/${encodeURIComponent(d.project.code)}`;
   const tab = (href: string, label: string, active: boolean) => (
@@ -104,7 +104,7 @@ export function Header({
     <header className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold">{d.project.name}</h1>
-        {d.canEdit ? (
+        {current === "laporan" ? null : d.canEdit ? (
           <StatusBadge tone="info">Draf • dapat diubah</StatusBadge>
         ) : (
           <StatusBadge tone="neutral" icon={Lock}>
@@ -120,6 +120,7 @@ export function Header({
         {tab(`${base}/kontrak`, "Identitas kontrak", current === "kontrak")}
         {tab(`${base}/rab`, "RAB", current === "rab")}
         {tab(`${base}/jadwal`, "Jadwal", current === "jadwal")}
+        {tab(`${base}/laporan`, "Laporan harian", current === "laporan")}
         {tab(base, "Tim proyek", false)}
       </nav>
     </header>

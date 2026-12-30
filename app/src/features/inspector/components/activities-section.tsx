@@ -31,6 +31,8 @@ interface Props {
   /** Mode kolaborasi: tampilkan siapa yang mencatat tiap pekerjaan. */
   showAuthor: boolean;
   editable: boolean;
+  /** Batas per pekerjaan: Inspector hanya mengubah catatannya sendiri. */
+  canEdit?: (a: Activity) => boolean;
   errorFor: (fieldId: string) => string | undefined;
   handlers: ActivityHandlers;
 }
@@ -101,7 +103,7 @@ function VolumeInput({
           aria-describedby={`${id}-sisa${error ? ` ${id}-galat` : ""}`}
           onChange={(e) => onChange(e.currentTarget.value)}
           className={cn(
-            "tabular h-11 w-full min-w-0 rounded-l-md border border-input bg-card px-3 text-right text-base md:h-10",
+            "tabular h-11 w-full min-w-0 rounded-l-md border border-input bg-card px-3 disabled:bg-muted disabled:text-muted-foreground text-right text-base md:h-10",
             error && "border-danger",
           )}
         />
@@ -128,7 +130,8 @@ export function ActivitiesSection({
   activities,
   items,
   showAuthor,
-  editable,
+  editable: sectionEditable,
+  canEdit = () => true,
   errorFor,
   handlers,
 }: Props) {
@@ -148,6 +151,7 @@ export function ActivitiesSection({
     ) ?? errorFor(`act-${a.id}-volume`);
 
   const common = (a: Activity, item: ItemContext) => {
+    const editable = sectionEditable && canEdit(a);
     const locId = `act-${a.id}-lokasi`;
     const descId = `act-${a.id}-uraian`;
     const locErr = errorFor(locId);
@@ -165,7 +169,7 @@ export function ActivitiesSection({
               handlers.change(a.id, { location: e.currentTarget.value })
             }
             className={cn(
-              "h-11 w-full rounded-md border border-input bg-card px-3 text-base md:h-10",
+              "h-11 w-full rounded-md border border-input bg-card px-3 disabled:bg-muted disabled:text-muted-foreground text-base md:h-10",
               locErr && "border-danger",
             )}
           />
@@ -187,7 +191,7 @@ export function ActivitiesSection({
               handlers.change(a.id, { description: e.currentTarget.value })
             }
             className={cn(
-              "w-full rounded-md border border-input bg-card px-3 py-2 text-base md:text-sm",
+              "w-full rounded-md border border-input bg-card px-3 disabled:bg-muted disabled:text-muted-foreground py-2 text-base md:text-sm",
               descErr && "border-danger",
             )}
           />
@@ -296,7 +300,7 @@ export function ActivitiesSection({
                       <VolumeInput
                         a={a}
                         item={item}
-                        editable={editable}
+                        editable={sectionEditable && canEdit(a)}
                         error={liveVolumeError(a) ?? undefined}
                         after={remainingAfterToday(item, totalOf(a.itemCode))}
                         onChange={(v) => handlers.change(a.id, { volume: v })}
@@ -341,7 +345,7 @@ export function ActivitiesSection({
                   <VolumeInput
                     a={a}
                     item={item}
-                    editable={editable}
+                    editable={sectionEditable && canEdit(a)}
                     error={liveVolumeError(a) ?? undefined}
                     after={remainingAfterToday(item, totalOf(a.itemCode))}
                     onChange={(v) => handlers.change(a.id, { volume: v })}
@@ -355,7 +359,7 @@ export function ActivitiesSection({
           })}
         </ul>
       )}
-      {editable ? (
+      {sectionEditable ? (
         <div>
           <ItemPicker
             items={items}

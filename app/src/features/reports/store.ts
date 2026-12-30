@@ -111,11 +111,5 @@ export function useReport(id: string): DailyReport | undefined {
   return useMemo(() => merged(state).get(id), [state, id]);
 }
 
-/** True setelah hidrasi, untuk menghindari tampilan data awal yang berkedip. */
-export function useHydrated(): boolean {
-  return useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
-}
+/** Dipakai bersama; didefinisikan di lib agar bebas dari data simulasi. */
+export { useHydrated } from "@/lib/use-hydrated";
