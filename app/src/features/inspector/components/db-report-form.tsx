@@ -86,6 +86,8 @@ interface FormProps {
   previous: DailyReport | null;
   isKeeper: boolean;
   backHref: string;
+  /** Keterangan revisi atas laporan yang sudah disetujui. */
+  revisionNotice?: React.ReactNode;
   footer: React.ReactNode;
 }
 
@@ -110,6 +112,7 @@ function FormBody({
   previous,
   isKeeper,
   backHref,
+  revisionNotice,
   footer,
 }: FormProps) {
   const s = useReportSync(initial, target);
@@ -155,6 +158,7 @@ function FormBody({
       check={withNilCheck}
       notice={
         <>
+          {revisionNotice}
           {isKeeper ? null : (
             <p
               role="note"

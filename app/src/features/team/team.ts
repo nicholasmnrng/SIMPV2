@@ -39,6 +39,8 @@ export interface ProjectTeam {
   nextPic: TeamMember | null;
   picPeriods: PicPeriod[];
   people: { id: string; fullName: string }[];
+  /** Tanggal laporan yang masih terbuka dan ikut beralih ke PIC baru (AK-01). */
+  openReports: { date: string; isRevision: boolean }[];
   history: TeamEvent[];
   /** ID operasi baru per tampilan formulir (anti kirim ganda). */
   operationIds: { pic: string; status: string };
@@ -87,7 +89,7 @@ export async function loadProjectTeam(code: string): Promise<TeamState> {
   const p = project.data;
   const today = todayInZone(p.timezone);
 
-  const [profile, members, history] = await Promise.all([
+  const [profile, members, history, open] = await Promise.all([
     supabase.from("profiles").select("is_admin").eq("id", userId).maybeSingle(),
     supabase
       .from("project_members")
@@ -105,12 +107,21 @@ export async function loadProjectTeam(code: string): Promise<TeamState> {
       .order("occurred_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(20),
+    supabase
+      .from("daily_revisions")
+      .select(
+        "revision_no, report:daily_reports!daily_revisions_report_id_project_id_fkey(report_date)",
+      )
+      .eq("project_id", p.id)
+      .in("status", ["draf", "perlu-revisi"])
+      .is("closed_as", null),
   ]);
-  if (profile.error || members.error || history.error) {
+  if (profile.error || members.error || history.error || open.error) {
     console.error("team.load", {
       profile: profile.error?.code,
       members: members.error?.code,
       history: history.error?.code,
+      open: open.error?.code,
     });
     return { kind: "unavailable" };
   }
@@ -174,6 +185,12 @@ export async function loadProjectTeam(code: string): Promise<TeamState> {
         active_until: m.activeUntil,
       })),
       people,
+      openReports: open.data
+        .map((r) => ({
+          date: r.report.report_date,
+          isRevision: r.revision_no > 0,
+        }))
+        .sort((a, b) => a.date.localeCompare(b.date)),
       history: history.data.map(describeEvent),
       operationIds: { pic: randomUUID(), status: randomUUID() },
     },

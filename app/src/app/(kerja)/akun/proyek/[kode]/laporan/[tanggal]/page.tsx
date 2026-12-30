@@ -6,12 +6,25 @@ export const metadata: Metadata = { title: "Laporan harian" };
 
 type Props = PageProps<"/akun/proyek/[kode]/laporan/[tanggal]">;
 
-async function Report({ params }: { params: Props["params"] }) {
-  const { kode, tanggal } = await params;
-  return <ReportDayView code={decodeURIComponent(kode)} date={tanggal} />;
+async function Report({ params, searchParams }: Props) {
+  const [{ kode, tanggal }, { versi }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const versionNo =
+    typeof versi === "string" && /^\d{1,4}$/.test(versi)
+      ? Number(versi)
+      : undefined;
+  return (
+    <ReportDayView
+      code={decodeURIComponent(kode)}
+      date={tanggal}
+      versionNo={versionNo}
+    />
+  );
 }
 
-export default function ProjectReportPage({ params }: Props) {
+export default function ProjectReportPage(props: Props) {
   return (
     <Suspense
       fallback={
@@ -20,7 +33,7 @@ export default function ProjectReportPage({ params }: Props) {
         </p>
       }
     >
-      <Report params={params} />
+      <Report {...props} />
     </Suspense>
   );
 }

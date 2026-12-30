@@ -210,6 +210,7 @@ export async function TeamView({ code }: { code: string }) {
               picPeriods={team.picPeriods}
               teamInspectors={teamInspectors}
               others={others}
+              openReports={team.openReports}
             />
           )}
         </div>

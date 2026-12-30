@@ -15,7 +15,7 @@ import { itemPaths, loadSnapshot, PHOTO_BUCKET } from "./daily";
 import type { ReportSnapshot } from "./sync";
 
 /*
- * Tindakan laporan harian (T06). Hak, status, versi dan kelengkapan diperiksa
+ * Tindakan laporan harian (T06, T07). Hak, status, versi dan kelengkapan diperiksa
  * oleh fungsi database; di sini bentuk isian diperiksa dan pesan diterjemahkan.
  * Log hanya memuat nama tindakan dan kode kesalahan.
  */
@@ -209,6 +209,30 @@ export async function fetchDailyReport(input: {
   return s ?? null;
 }
 
+/** Lokasi foto dari formulir; rentang nilainya diperiksa database. */
+function locationParams(raw: FormDataEntryValue | null) {
+  if (typeof raw !== "string") return {};
+  let l: unknown;
+  try {
+    l = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  const [latitude, longitude, accuracy, source] = [
+    get(l, "latitude"),
+    get(l, "longitude"),
+    get(l, "accuracy"),
+    get(l, "source"),
+  ];
+  if (typeof latitude !== "number" || typeof longitude !== "number") return {};
+  return {
+    p_latitude: latitude,
+    p_longitude: longitude,
+    p_location_source: str(source),
+    ...(typeof accuracy === "number" ? { p_accuracy: accuracy } : {}),
+  };
+}
+
 /**
  * LH-04: unggah satu foto. ID foto dibuat klien, sehingga Coba Lagi memakai
  * path yang sama dan tidak menghasilkan foto ganda.
@@ -241,6 +265,7 @@ export async function uploadReportPhoto(data: FormData): Promise<SimpleResult> {
     p_id: id,
     p_contribution: contribution,
     p_name: str(data.get("name")) || "foto.jpg",
+    ...locationParams(data.get("location")),
   });
   if (error) {
     console.error("report.photo.add", error.code);
@@ -276,4 +301,109 @@ export async function submitDailyReport(input: unknown): Promise<SimpleResult> {
   }
   refresh();
   return { status: "ok", message: "Laporan terkirim." };
+}
+
+export type ReportDecision =
+  | { kind: "approve"; revisionId: string; reason: string }
+  | { kind: "request-revision"; revisionId: string; reason: string }
+  | { kind: "open-revision"; reportId: string; reason: string }
+  | { kind: "cancel-revision"; revisionId: string; reason: string };
+
+const DECIDED: Record<ReportDecision["kind"], string> = {
+  approve: "Laporan disetujui.",
+  "request-revision": "Permintaan revisi dikirim ke PIC.",
+  "open-revision": "Revisi dibuka.",
+  "cancel-revision": "Revisi dibatalkan.",
+};
+
+/** Keputusan Team Leader (LH-11). Hak, status dan alasan diperiksa database. */
+export async function decideDailyReport(
+  decision: ReportDecision,
+  operationId: string,
+): Promise<SimpleResult> {
+  const kind = get(decision, "kind");
+  const target =
+    get(decision, "revisionId") ?? get(decision, "reportId") ?? null;
+  if (!isUuid(target) || !isUuid(operationId))
+    return { status: "error", message: RELOAD };
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { status: "error", message: UNCONFIGURED };
+  const reason = str(get(decision, "reason"));
+  const p_operation_id = operationId;
+  const run = () => {
+    switch (kind) {
+      case "approve":
+        return supabase.rpc("approve_daily_report", {
+          p_revision: target,
+          p_self_reason: reason,
+          p_operation_id,
+        });
+      case "request-revision":
+        return supabase.rpc("request_daily_revision", {
+          p_revision: target,
+          p_reason: reason,
+          p_operation_id,
+        });
+      case "open-revision":
+        return supabase.rpc("open_daily_revision", {
+          p_report: target,
+          p_reason: reason,
+          p_operation_id,
+        });
+      case "cancel-revision":
+        return supabase.rpc("cancel_daily_revision", {
+          p_revision: target,
+          p_reason: reason,
+          p_operation_id,
+        });
+      default:
+        return null;
+    }
+  };
+  const result = await run();
+  if (!result) return { status: "error", message: RELOAD };
+  if (result.error) {
+    console.error("report.decide", kind, result.error.code);
+    return {
+      status: "error",
+      stale: isStaleWrite(result.error),
+      message: messageForDbError(
+        result.error,
+        "Keputusan belum tersimpan. Coba lagi.",
+      ),
+    };
+  }
+  refresh();
+  return { status: "ok", message: DECIDED[decision.kind] };
+}
+
+/** Catatan Engineer: opsional dan tidak menahan keputusan Team Leader. */
+export async function addDailyNote(
+  _prev: FormState,
+  data: FormData,
+): Promise<FormState> {
+  const revision = data.get("revisionId");
+  const id = data.get("noteId");
+  const body = str(data.get("body"));
+  if (!isUuid(revision) || !isUuid(id))
+    return { status: "error", message: RELOAD };
+  if (!body.trim())
+    return { status: "error", errors: { body: "Tulis isi catatan." } };
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { status: "error", message: UNCONFIGURED };
+  const { error } = await supabase.rpc("add_daily_note", {
+    p_id: id,
+    p_revision: revision,
+    p_body: body,
+  });
+  if (error) {
+    console.error("report.note", error.code);
+    return {
+      status: "error",
+      message: messageForDbError(error, "Catatan belum tersimpan. Coba lagi."),
+      values: { body },
+    };
+  }
+  refresh();
+  return { status: "ok", message: "Catatan tersimpan." };
 }

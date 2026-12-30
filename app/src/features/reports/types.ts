@@ -22,6 +22,18 @@ export interface ReportPhoto {
   dataUrl?: string;
   status: PhotoStatus;
   attempts: number;
+  /** null = foto tanpa lokasi; kosong = belum diketahui atau data simulasi. */
+  location?: PhotoLocation | null;
+}
+
+/** Bukti lokasi foto (keputusan pengguna 2026-12-31). */
+export interface PhotoLocation {
+  latitude: number;
+  longitude: number;
+  /** Meter; hanya dari lokasi perangkat. */
+  accuracy: number | null;
+  /** foto = tertulis di berkas foto; perangkat = lokasi HP saat memotret. */
+  source: "foto" | "perangkat";
 }
 
 export interface Activity {

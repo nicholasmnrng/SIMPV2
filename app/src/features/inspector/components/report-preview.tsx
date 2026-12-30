@@ -8,7 +8,7 @@ import { CONDITION_LABEL, WEATHER_PERIODS } from "@/features/reports/types";
 import type { FieldError, SectionId } from "@/features/reports/validation";
 import { activityVolume, WEATHER_LABEL } from "@/features/reports/validation";
 import { formatDateWeekday, formatQuantity } from "@/lib/format";
-import { Thumb } from "./photo-strip";
+import { PhotoStrip } from "./photo-strip";
 import { workforceTotals } from "./report-sections";
 
 const WEATHER_TEXT = {
@@ -140,19 +140,13 @@ export function ReportPreview({
                       <p className="text-muted-foreground">{a.description}</p>
                     ) : null}
                     {a.photos.length > 0 ? (
-                      <ul
-                        className="mt-1.5 flex flex-wrap gap-1.5"
-                        aria-label={`Foto ${a.itemCode}`}
-                      >
-                        {a.photos.map((p) => (
-                          <li
-                            key={p.id}
-                            className="size-14 overflow-hidden rounded border"
-                          >
-                            <Thumb photo={p} />
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="mt-1.5">
+                        <PhotoStrip
+                          label={a.itemCode}
+                          photos={a.photos}
+                          editable={false}
+                        />
+                      </div>
                     ) : null}
                   </li>
                 );

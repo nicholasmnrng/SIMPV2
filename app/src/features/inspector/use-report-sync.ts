@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchDailyReport,
@@ -17,10 +18,15 @@ import {
   withActivity,
   withRecap,
 } from "@/features/reports/sync";
-import type { DailyReport, ReportPhoto } from "@/features/reports/types";
+import type {
+  DailyReport,
+  PhotoLocation,
+  ReportPhoto,
+} from "@/features/reports/types";
 import { isEditable } from "@/features/reports/workflow";
 import type { ActivityHandlers } from "./components/activities-section";
 import type { ReportPatch } from "./components/report-form-view";
+import { locatePhoto } from "./photo-location";
 import { compressPhoto, newUuid } from "./photo-utils";
 
 const SAVE_DELAY_MS = 1200;
@@ -48,6 +54,7 @@ type SaveState =
  * Isian lokal hanya diganti bila pengguna memilihnya (lihat sync.ts).
  */
 export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
+  const router = useRouter();
   const [report, setReport] = useState(initial.report);
   const [save, setSave] = useState<SaveState>({
     kind: "saved",
@@ -63,7 +70,9 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
   const held = useRef<Conflict[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef<Promise<boolean> | null>(null);
-  const files = useRef(new Map<string, File>());
+  const files = useRef(
+    new Map<string, { file: File; location: Promise<PhotoLocation | null> }>(),
+  );
   const uploading = useRef(0);
   const operation = useRef<string | null>(null);
 
@@ -102,6 +111,22 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
         setNotice(
           "Laporan sudah dikirim sebelum perubahan terakhir Anda tersimpan. Sampaikan perubahan itu kepada PIC atau Team Leader.",
         );
+      // Tidak ada yang tertinggal: ganti ke halaman pemeriksaan.
+      else router.refresh();
+      base.current = latest;
+      held.current = [];
+      setConflicts([]);
+      show(latest.report);
+      return true;
+    }
+    if (latest.revisionId !== base.current.revisionId) {
+      // Dikembalikan atau revisinya dibatalkan: ID pekerjaan versi ini berbeda,
+      // jadi isian lama tidak dapat digabung otomatis.
+      setNotice(
+        hasChanges(pendingBefore) || pendingBefore.invalid.length
+          ? "Team Leader memutuskan laporan ini sebelum perubahan terakhir Anda tersimpan. Periksa isian lalu catat ulang bila perlu."
+          : "Laporan diperbarui ke versi terbaru.",
+      );
       base.current = latest;
       held.current = [];
       setConflicts([]);
@@ -114,7 +139,7 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
     setConflicts(merged.conflicts);
     show(merged.local);
     return true;
-  }, [changes, show, target.projectCode, target.date, target.pic]);
+  }, [changes, router, show, target.projectCode, target.date, target.pic]);
 
   /** Kirim seluruh perubahan. true = tidak ada yang tertinggal. */
   const saveOnce = useCallback(async (): Promise<boolean> => {
@@ -330,8 +355,10 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
 
   const upload = useCallback(
     async (actId: string, photoId: string) => {
-      const file = files.current.get(photoId);
-      if (!file) return;
+      const picked = files.current.get(photoId);
+      if (!picked) return;
+      const { file } = picked;
+      let location: PhotoLocation | null = null;
       uploading.current += 1;
       let failure: string | null = "Foto belum terunggah. Coba lagi.";
       try {
@@ -344,6 +371,7 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
             ?.photos.find((p) => p.id === photoId);
           if (known && !known.dataUrl)
             patchPhoto(actId, photoId, { dataUrl: URL.createObjectURL(blob) });
+          location = await picked.location;
           // Pekerjaan harus sudah tercatat sebelum menerima foto.
           await flush();
           if (base.current.report.activities.some((a) => a.id === actId)) {
@@ -352,6 +380,7 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
             data.set("contributionId", actId);
             data.set("photoId", photoId);
             data.set("name", file.name);
+            if (location) data.set("location", JSON.stringify(location));
             data.set("file", blob, "foto.jpg");
             const res = await uploadReportPhoto(data);
             failure = res.status === "ok" ? null : res.message;
@@ -385,6 +414,7 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
                       caption: "",
                       status: "terunggah" as const,
                       attempts: 1,
+                      location,
                     },
                   ],
                 }
@@ -392,7 +422,7 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
           ),
         },
       };
-      patchPhoto(actId, photoId, { status: "terunggah" });
+      patchPhoto(actId, photoId, { status: "terunggah", location });
       // Keterangan yang diisi, atau foto yang dihapus, selama mengunggah.
       if (hasChanges(changes())) void flush();
     },
@@ -418,10 +448,13 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
     change: (id, patch) => patchActivity(id, () => patch),
     remove: (id) =>
       update((r) => ({ activities: r.activities.filter((a) => a.id !== id) })),
-    addPhotos: (id, picked) => {
+    addPhotos: (id, picked, fromCamera) => {
       const photos = picked.map((f): ReportPhoto => {
         const photoId = newUuid();
-        files.current.set(photoId, f);
+        files.current.set(photoId, {
+          file: f,
+          location: locatePhoto(f, fromCamera),
+        });
         return {
           id: photoId,
           name: f.name,

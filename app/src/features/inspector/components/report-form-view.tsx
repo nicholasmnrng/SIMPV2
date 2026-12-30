@@ -277,6 +277,7 @@ export function ReportFormView({
     return (
       <div className="mx-auto w-full max-w-3xl">
         {header}
+        {notice}
         <div
           role="status"
           className={cn(

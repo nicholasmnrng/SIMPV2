@@ -6,6 +6,8 @@ import {
   ImageIcon,
   ImagePlus,
   LoaderCircle,
+  MapPin,
+  MapPinOff,
   RotateCw,
   Trash2,
   TriangleAlert,
@@ -21,17 +23,19 @@ import {
 } from "@/components/ui/dialog";
 import type { ReportPhoto } from "@/features/reports/types";
 import { cn } from "@/lib/utils";
+import { locationText, mapHref } from "../photo-location";
 
 interface PhotoStripProps {
-  activityId: string;
+  /** Wajib bila editable: penanda isian foto untuk navigasi kesalahan. */
+  activityId?: string;
   label: string;
   photos: readonly ReportPhoto[];
   editable: boolean;
   invalid?: boolean;
-  onAdd: (files: File[]) => void;
-  onRetry: (photoId: string) => void;
-  onRemove: (photoId: string) => void;
-  onCaption: (photoId: string, caption: string) => void;
+  onAdd?: (files: File[], fromCamera: boolean) => void;
+  onRetry?: (photoId: string) => void;
+  onRemove?: (photoId: string) => void;
+  onCaption?: (photoId: string, caption: string) => void;
 }
 
 export function Thumb({ photo }: { photo: ReportPhoto }) {
@@ -61,11 +65,13 @@ export function PhotoStrip({
 }: PhotoStripProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = photos.find((p) => p.id === openId) ?? null;
-  const handle = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = [...(e.currentTarget.files ?? [])];
-    e.currentTarget.value = "";
-    if (files.length) onAdd(files);
-  };
+  const handle =
+    (fromCamera: boolean) => (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = [...(e.currentTarget.files ?? [])];
+      e.currentTarget.value = "";
+      if (files.length) onAdd?.(files, fromCamera);
+    };
+  const unlocated = photos.filter((p) => p.location === null).length;
 
   return (
     <div>
@@ -97,7 +103,7 @@ export function PhotoStrip({
             {p.status === "gagal" ? (
               <button
                 type="button"
-                onClick={() => onRetry(p.id)}
+                onClick={() => onRetry?.(p.id)}
                 className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-danger/85 text-[12px] font-medium text-white"
               >
                 <RotateCw aria-hidden className="size-4" />
@@ -120,6 +126,15 @@ export function PhotoStrip({
           Mengunggah foto…
         </p>
       ) : null}
+      {unlocated > 0 ? (
+        <p className="mt-1 flex items-start gap-1 text-[13px] text-warning">
+          <MapPinOff aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {unlocated} foto tanpa lokasi GPS.
+          {editable
+            ? " Izinkan akses lokasi, lalu ambil ulang dengan tombol Kamera."
+            : ""}
+        </p>
+      ) : null}
       {editable ? (
         <div className="mt-2 flex flex-wrap gap-2">
           <label
@@ -132,7 +147,7 @@ export function PhotoStrip({
               type="file"
               accept="image/*"
               capture="environment"
-              onChange={handle}
+              onChange={handle(true)}
               aria-label={`Ambil foto ${label} dengan kamera`}
               className="sr-only"
             />
@@ -144,7 +159,7 @@ export function PhotoStrip({
               type="file"
               accept="image/*"
               multiple
-              onChange={handle}
+              onChange={handle(false)}
               aria-label={`Pilih foto ${label} dari galeri`}
               className="sr-only"
             />
@@ -166,7 +181,29 @@ export function PhotoStrip({
           <div className="aspect-[4/3] overflow-hidden rounded-md border">
             {open ? <Thumb photo={open} /> : null}
           </div>
-          {open ? (
+          {open?.location ? (
+            <p className="tabular text-sm">
+              <MapPin aria-hidden className="mr-1 inline size-4" />
+              {locationText(open.location)}{" "}
+              <a
+                href={mapHref(open.location)}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Buka peta
+              </a>
+            </p>
+          ) : open?.location === null ? (
+            <p className="text-sm text-warning">
+              <MapPinOff aria-hidden className="mr-1 inline size-4" />
+              Tanpa lokasi GPS
+            </p>
+          ) : null}
+          {open && !editable && open.caption ? (
+            <p className="text-sm">{open.caption}</p>
+          ) : null}
+          {open && editable ? (
             <div>
               <label
                 htmlFor={`cap-${open.id}`}
@@ -177,8 +214,7 @@ export function PhotoStrip({
               <input
                 id={`cap-${open.id}`}
                 value={open.caption}
-                disabled={!editable}
-                onChange={(e) => onCaption(open.id, e.currentTarget.value)}
+                onChange={(e) => onCaption?.(open.id, e.currentTarget.value)}
                 placeholder="Mis. Penyambungan pipa segmen 12"
                 className="h-11 w-full rounded-md border border-input bg-card px-3 text-base md:h-10"
               />
@@ -189,7 +225,7 @@ export function PhotoStrip({
               <Button
                 variant="destructive"
                 onClick={() => {
-                  onRemove(open.id);
+                  onRemove?.(open.id);
                   setOpenId(null);
                 }}
               >

@@ -72,7 +72,7 @@ describe("laporan harian: satu identitas, kontribusi, foto dan pengiriman", () =
     const { data, error } = await admin
       .from("daily_reports")
       .select(
-        "id, report_no, daily_revisions(id, status, recap_version, submitted_name, daily_contributions(id, version, volume::text, author_name, daily_photos(id)))",
+        "id, report_no, daily_revisions!daily_revisions_report_id_project_id_fkey(id, status, recap_version, submitted_name, daily_contributions(id, version, volume::text, author_name, daily_photos(id)))",
       )
       .eq("project_id", project)
       .eq("report_date", date)

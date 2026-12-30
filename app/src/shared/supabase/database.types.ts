@@ -362,12 +362,62 @@ export type Database = {
           },
         ];
       };
+      daily_notes: {
+        Row: {
+          author_id: string | null;
+          author_name: string;
+          body: string;
+          created_at: string;
+          id: string;
+          project_id: string;
+          revision_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string | null;
+          author_name: string;
+          body: string;
+          created_at?: string;
+          id: string;
+          project_id: string;
+          revision_id: string;
+        };
+        Update: {
+          author_id?: string | null;
+          author_name?: string;
+          body?: string;
+          created_at?: string;
+          id?: string;
+          project_id?: string;
+          revision_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_notes_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_notes_revision_id_project_id_fkey";
+            columns: ["revision_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_revisions";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
       daily_photos: {
         Row: {
+          accuracy_m: number | null;
           caption: string;
           contribution_id: string;
           created_at: string;
           id: string;
+          latitude: number | null;
+          location_source: string | null;
+          longitude: number | null;
           name: string;
           path: string;
           project_id: string;
@@ -375,20 +425,28 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          accuracy_m?: number | null;
           caption?: string;
           contribution_id: string;
           created_at?: string;
           id: string;
+          latitude?: number | null;
+          location_source?: string | null;
+          longitude?: number | null;
           name: string;
           path: string;
           project_id: string;
           uploaded_by?: string | null;
         };
         Update: {
+          accuracy_m?: number | null;
           caption?: string;
           contribution_id?: string;
           created_at?: string;
           id?: string;
+          latitude?: number | null;
+          location_source?: string | null;
+          longitude?: number | null;
           name?: string;
           path?: string;
           project_id?: string;
@@ -413,6 +471,7 @@ export type Database = {
       };
       daily_reports: {
         Row: {
+          approved_revision_id: string | null;
           contract_version_id: string;
           created_at: string;
           created_by: string | null;
@@ -423,6 +482,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          approved_revision_id?: string | null;
           contract_version_id: string;
           created_at?: string;
           created_by?: string | null;
@@ -432,6 +492,7 @@ export type Database = {
           report_no: number;
         };
         Update: {
+          approved_revision_id?: string | null;
           contract_version_id?: string;
           created_at?: string;
           created_by?: string | null;
@@ -441,6 +502,13 @@ export type Database = {
           report_no?: number;
         };
         Relationships: [
+          {
+            foreignKeyName: "daily_reports_approved_fkey";
+            columns: ["approved_revision_id", "id"];
+            isOneToOne: false;
+            referencedRelation: "daily_revisions";
+            referencedColumns: ["id", "report_id"];
+          },
           {
             foreignKeyName: "daily_reports_contract_version_id_project_id_fkey";
             columns: ["contract_version_id", "project_id"];
@@ -466,9 +534,14 @@ export type Database = {
       };
       daily_revisions: {
         Row: {
+          closed_as: string | null;
+          closed_reason: string | null;
           condition: string | null;
           condition_reason: string;
           created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decided_name: string | null;
           has_issue: boolean | null;
           has_material: boolean | null;
           id: string;
@@ -477,6 +550,8 @@ export type Database = {
           recap_version: number;
           report_id: string;
           revision_no: number;
+          revision_reason: string | null;
+          self_approval_reason: string | null;
           status: Database["public"]["Enums"]["daily_status"];
           submitted_at: string | null;
           submitted_by: string | null;
@@ -487,9 +562,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          closed_as?: string | null;
+          closed_reason?: string | null;
           condition?: string | null;
           condition_reason?: string;
           created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decided_name?: string | null;
           has_issue?: boolean | null;
           has_material?: boolean | null;
           id?: string;
@@ -498,6 +578,8 @@ export type Database = {
           recap_version?: number;
           report_id: string;
           revision_no?: number;
+          revision_reason?: string | null;
+          self_approval_reason?: string | null;
           status?: Database["public"]["Enums"]["daily_status"];
           submitted_at?: string | null;
           submitted_by?: string | null;
@@ -507,9 +589,14 @@ export type Database = {
           work_start?: string | null;
         };
         Update: {
+          closed_as?: string | null;
+          closed_reason?: string | null;
           condition?: string | null;
           condition_reason?: string;
           created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decided_name?: string | null;
           has_issue?: boolean | null;
           has_material?: boolean | null;
           id?: string;
@@ -518,6 +605,8 @@ export type Database = {
           recap_version?: number;
           report_id?: string;
           revision_no?: number;
+          revision_reason?: string | null;
+          self_approval_reason?: string | null;
           status?: Database["public"]["Enums"]["daily_status"];
           submitted_at?: string | null;
           submitted_by?: string | null;
@@ -527,6 +616,13 @@ export type Database = {
           work_start?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "daily_revisions_decided_by_fkey";
+            columns: ["decided_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "daily_revisions_report_id_project_id_fkey";
             columns: ["report_id", "project_id"];
@@ -929,14 +1025,42 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_daily_note: {
+        Args: { p_body: string; p_id: string; p_revision: string };
+        Returns: undefined;
+      };
       add_report_photo: {
-        Args: { p_contribution: string; p_id: string; p_name: string };
+        Args: {
+          p_accuracy?: number;
+          p_contribution: string;
+          p_id: string;
+          p_latitude?: number;
+          p_location_source?: string;
+          p_longitude?: number;
+          p_name: string;
+        };
         Returns: string;
+      };
+      approve_daily_report: {
+        Args: {
+          p_operation_id: string;
+          p_revision: string;
+          p_self_reason: string;
+        };
+        Returns: undefined;
+      };
+      begin_report_decision: {
+        Args: { p_project: string };
+        Returns: undefined;
       };
       can_see_profile: { Args: { p_target: string }; Returns: boolean };
       can_use_report_photo: {
         Args: { p_action: string; p_path: string };
         Returns: boolean;
+      };
+      cancel_daily_revision: {
+        Args: { p_operation_id: string; p_reason: string; p_revision: string };
+        Returns: undefined;
       };
       contract_activation_issues: {
         Args: { p_project: string };
@@ -954,6 +1078,14 @@ export type Database = {
       contract_week_count: {
         Args: { p_end: string; p_start: string };
         Returns: number;
+      };
+      copy_daily_revision: {
+        Args: {
+          p_from: string;
+          p_reason: string;
+          p_status: Database["public"]["Enums"]["daily_status"];
+        };
+        Returns: string;
       };
       daily_report_issues: { Args: { p_revision: string }; Returns: string[] };
       delete_contribution: {
@@ -1021,9 +1153,14 @@ export type Database = {
       lock_open_revision: {
         Args: { p_revision: string };
         Returns: {
+          closed_as: string | null;
+          closed_reason: string | null;
           condition: string | null;
           condition_reason: string;
           created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decided_name: string | null;
           has_issue: boolean | null;
           has_material: boolean | null;
           id: string;
@@ -1032,6 +1169,8 @@ export type Database = {
           recap_version: number;
           report_id: string;
           revision_no: number;
+          revision_reason: string | null;
+          self_approval_reason: string | null;
           status: Database["public"]["Enums"]["daily_status"];
           submitted_at: string | null;
           submitted_by: string | null;
@@ -1051,7 +1190,25 @@ export type Database = {
         Args: { p_date: string; p_project: string };
         Returns: string;
       };
+      open_daily_revision: {
+        Args: { p_operation_id: string; p_reason: string; p_report: string };
+        Returns: string;
+      };
       profile_name: { Args: { p_id: string }; Returns: string };
+      report_operation_done: {
+        Args: {
+          p_id: string;
+          p_key: string;
+          p_operation: string;
+          p_operation_id: string;
+        };
+        Returns: boolean;
+      };
+      request_daily_revision: {
+        Args: { p_operation_id: string; p_reason: string; p_revision: string };
+        Returns: string;
+      };
+      require_reason: { Args: { p_reason: string }; Returns: string };
       save_contract_identity: {
         Args: {
           p_expected_revision: number;

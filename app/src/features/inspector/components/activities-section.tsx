@@ -19,7 +19,7 @@ export interface ActivityHandlers {
   add: (code: string) => void;
   change: (id: string, patch: Partial<Activity>) => void;
   remove: (id: string) => void;
-  addPhotos: (id: string, files: File[]) => void;
+  addPhotos: (id: string, files: File[], fromCamera: boolean) => void;
   retryPhoto: (id: string, photoId: string) => void;
   removePhoto: (id: string, photoId: string) => void;
   captionPhoto: (id: string, photoId: string, caption: string) => void;
@@ -211,7 +211,9 @@ export function ActivitiesSection({
             photos={a.photos}
             editable={editable}
             invalid={Boolean(errorFor(`act-${a.id}-foto`))}
-            onAdd={(files) => handlers.addPhotos(a.id, files)}
+            onAdd={(files, fromCamera) =>
+              handlers.addPhotos(a.id, files, fromCamera)
+            }
             onRetry={(pid) => handlers.retryPhoto(a.id, pid)}
             onRemove={(pid) => handlers.removePhoto(a.id, pid)}
             onCaption={(pid, c) => handlers.captionPhoto(a.id, pid, c)}

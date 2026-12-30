@@ -20,7 +20,7 @@ export async function makeThumbnail(file: File, max = 480): Promise<string> {
 
 /**
  * Foto siap unggah: JPEG ≤1600 px (umumnya < 1 MB) agar hemat data di lapangan.
- * Kompresi ulang juga membuang metadata berkas, termasuk koordinat GPS.
+ * Metadata berkas ikut terbuang; lokasi dibaca lebih dulu (photo-location.ts).
  */
 export async function compressPhoto(file: File, max = 1600): Promise<Blob> {
   const canvas = await drawScaled(file, max);

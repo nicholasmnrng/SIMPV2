@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { isActiveOn, todayInZone } from "@/features/identity/membership";
 import { addDays, daysBetween } from "@/features/progress/calc";
 import {
@@ -19,10 +20,12 @@ import type {
   ItemContext,
   IssueEntry,
   MaterialEntry,
+  PhotoLocation,
   ReportContext,
   WeatherCondition,
   WeatherPeriod,
 } from "./types";
+import { currentVersion, type ReportVersion } from "./versions";
 
 type Supabase = NonNullable<
   Awaited<ReturnType<typeof createSupabaseServerClient>>
@@ -33,22 +36,46 @@ export const PHOTO_BUCKET = "laporan-foto";
 const PHOTO_URL_SECONDS = 3600;
 
 const REPORT_SELECT = `
-  id, report_date, report_no,
-  daily_revisions (
-    id, revision_no, status, recap_version, condition, condition_reason,
-    work_start, work_end, has_material, has_issue, notes,
-    submitted_at, submitted_name, created_at, updated_at,
-    daily_contributions (
-      id, work_item_id, author_id, author_name, location, description,
-      volume::text, version, created_at,
-      daily_photos (id, path, name, caption, created_at)
-    ),
-    daily_workforce (role_id, headcount),
-    daily_weather (period, condition, start_time, end_time),
-    daily_materials (position, name, quantity::text, unit, status, reason),
-    daily_issues (position, problem, location, impact, solution, status)
+  id, report_date, report_no, approved_revision_id,
+  revisions:daily_revisions!daily_revisions_report_id_project_id_fkey (
+    id, revision_no, status, closed_as, closed_reason, revision_reason,
+    submitted_at, submitted_by, submitted_name, decided_at, decided_name,
+    self_approval_reason, updated_at
   )
 ` as const;
+
+const CONTENT_SELECT = `
+  recap_version, condition, condition_reason,
+  work_start, work_end, has_material, has_issue, notes,
+  daily_contributions (
+    id, work_item_id, author_id, author_name, location, description,
+    volume::text, version, created_at,
+    daily_photos (
+      id, path, name, caption, created_at,
+      latitude, longitude, accuracy_m, location_source
+    )
+  ),
+  daily_workforce (role_id, headcount),
+  daily_weather (period, condition, start_time, end_time),
+  daily_materials (position, name, quantity::text, unit, status, reason),
+  daily_issues (position, problem, location, impact, solution, status),
+  daily_notes (id, author_name, body, created_at)
+` as const;
+
+export interface ReportNote {
+  id: string;
+  author: string;
+  body: string;
+  at: string;
+}
+
+export interface LoadedReport extends ReportSnapshot {
+  reportId: string;
+  submittedBy: string | null;
+  /** Terbaru lebih dulu. */
+  versions: ReportVersion[];
+  notes: ReportNote[];
+}
 
 const time = (v: string | null) => v?.slice(0, 5) ?? "";
 
@@ -62,14 +89,18 @@ export function itemPaths(rows: readonly RabRow[]): Map<string, string> {
   return paths;
 }
 
-/** Laporan satu tanggal; null = belum dibuat, undefined = gagal dimuat. */
+/**
+ * Laporan satu tanggal; null = belum dibuat, undefined = gagal dimuat. Tanpa
+ * `versionNo`: revisi terbuka, atau versi berlaku bila tidak ada.
+ */
 export async function loadSnapshot(
   supabase: Supabase,
   project: { id: string; code: string },
   date: string,
   paths: ReadonlyMap<string, string>,
   pic: string,
-): Promise<(ReportSnapshot & { reportId: string }) | null | undefined> {
+  versionNo?: number,
+): Promise<LoadedReport | null | undefined> {
   const { data, error } = await supabase
     .from("daily_reports")
     .select(REPORT_SELECT)
@@ -80,10 +111,39 @@ export async function loadSnapshot(
     console.error("report.load", error.code);
     return undefined;
   }
-  const rev = data?.daily_revisions
-    .slice()
-    .sort((a, b) => b.revision_no - a.revision_no)[0];
-  if (!data || !rev) return null;
+  if (!data) return null;
+  const versions = data.revisions
+    .map((r): ReportVersion => ({
+      id: r.id,
+      no: r.revision_no,
+      status: r.status,
+      closedAs: r.closed_as as ReportVersion["closedAs"],
+      closedReason: r.closed_reason,
+      inUse: r.id === data.approved_revision_id,
+      reason: r.revision_reason,
+      submittedAt: r.submitted_at,
+      submittedBy: r.submitted_name,
+      decidedAt: r.decided_at,
+      decidedBy: r.decided_name,
+      selfApprovalReason: r.self_approval_reason,
+    }))
+    .sort((a, b) => b.no - a.no);
+  const chosen =
+    versionNo === undefined
+      ? currentVersion(versions)
+      : versions.find((v) => v.no === versionNo);
+  const meta = data.revisions.find((r) => r.id === chosen?.id);
+  if (!meta) return null;
+  const content = await supabase
+    .from("daily_revisions")
+    .select(CONTENT_SELECT)
+    .eq("id", meta.id)
+    .single();
+  if (content.error) {
+    console.error("report.load.content", content.error.code);
+    return undefined;
+  }
+  const rev = content.data;
 
   const contributions = rev.daily_contributions
     .slice()
@@ -116,7 +176,7 @@ export async function loadSnapshot(
     projectSlug: project.code,
     date: data.report_date,
     number: `LH-${String(data.report_no).padStart(3, "0")}`,
-    status: rev.status,
+    status: meta.status,
     pic,
     condition: (rev.condition ?? "") as Condition,
     conditionReason: rev.condition_reason,
@@ -137,6 +197,15 @@ export async function loadSnapshot(
           dataUrl: urls.get(p.path),
           status: "terunggah" as const,
           attempts: 1,
+          location:
+            p.location_source && p.latitude !== null && p.longitude !== null
+              ? {
+                  latitude: p.latitude,
+                  longitude: p.longitude,
+                  accuracy: p.accuracy_m,
+                  source: p.location_source as PhotoLocation["source"],
+                }
+              : null,
         })),
     })),
     workforce: {
@@ -173,15 +242,26 @@ export async function loadSnapshot(
         status: (i.status ?? "") as IssueEntry["status"],
       })),
     notes: rev.notes,
-    resubmitted: rev.revision_no > 0,
-    submittedAt: rev.submitted_at ?? undefined,
-    updatedAt: rev.updated_at,
+    revisionNote: meta.revision_reason ?? undefined,
+    resubmitted: meta.revision_no > 0,
+    submittedAt: meta.submitted_at ?? undefined,
+    updatedAt: meta.updated_at,
     history: [],
   };
   return {
     reportId: data.id,
     report,
-    revisionId: rev.id,
+    revisionId: meta.id,
+    submittedBy: meta.submitted_by,
+    versions,
+    notes: rev.daily_notes
+      .map((n) => ({
+        id: n.id,
+        author: n.author_name,
+        body: n.body,
+        at: n.created_at,
+      }))
+      .sort((a, b) => a.at.localeCompare(b.at)),
     recapVersion: rev.recap_version,
     contributions: Object.fromEntries(
       contributions.map((c) => [
@@ -199,11 +279,16 @@ export interface ReportAccess {
   canWrite: boolean;
   /** PIC hari ini atau Team Leader: rekap, semua pekerjaan dan pengiriman. */
   isKeeper: boolean;
+  /** Memutuskan: setujui, minta, buka dan batalkan revisi. */
+  isTeamLeader: boolean;
+  /** Boleh memberi catatan pada laporan yang menunggu (opsional). */
+  isEngineer: boolean;
 }
 
 export interface ReportHistoryRow {
   id: number;
   text: string;
+  reason: string | null;
   occurredAt: string;
 }
 
@@ -217,7 +302,13 @@ export interface ReportPage {
   context: ReportContext;
   /** Kode lengkap → ID pekerjaan stabil. */
   itemIds: Record<string, string>;
-  snapshot: ReportSnapshot | null;
+  snapshot: LoadedReport | null;
+  /** Membuka versi lama atau versi yang bukan giliran sekarang: hanya baca. */
+  viewingOld: boolean;
+  /** K1: pengguna ini mengirim atau mencatat pekerjaan pada versi ini. */
+  ownReport: boolean;
+  /** ID catatan Engineer berikutnya; kirim ulang tidak menggandakan catatan. */
+  noteId: string;
   previous: DailyReport | null;
   history: ReportHistoryRow[];
 }
@@ -227,26 +318,37 @@ export type NotOk = Exclude<ContractState, { kind: "ok" }>;
 async function loadAccess(supabase: Supabase, contract: ContractData) {
   const { data: auth } = await supabase.auth.getUser();
   const userId = auth.user?.id ?? "";
-  const [keeper, writer, profile, members] = await Promise.all([
-    supabase.rpc("is_report_keeper", { p_project: contract.project.id }),
+  const role = (p_roles: ("team_leader" | "inspector" | "engineer")[]) =>
     supabase.rpc("has_project_role", {
       p_project: contract.project.id,
-      p_roles: ["team_leader", "inspector"],
-    }),
-    supabase
-      .from("profiles")
-      .select("full_name")
-      .eq("id", userId)
-      .maybeSingle(),
-    supabase
-      .from("project_members")
-      .select(
-        "user_id, role, is_pic, active_from, active_until, profile:profiles!project_members_user_id_fkey(full_name)",
-      )
-      .eq("project_id", contract.project.id)
-      .eq("role", "inspector"),
-  ]);
-  const failed = keeper.error ?? writer.error ?? profile.error ?? members.error;
+      p_roles,
+    });
+  const [keeper, leader, inspector, engineer, profile, members] =
+    await Promise.all([
+      supabase.rpc("is_report_keeper", { p_project: contract.project.id }),
+      role(["team_leader"]),
+      role(["inspector"]),
+      role(["engineer"]),
+      supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", userId)
+        .maybeSingle(),
+      supabase
+        .from("project_members")
+        .select(
+          "user_id, role, is_pic, active_from, active_until, profile:profiles!project_members_user_id_fkey(full_name)",
+        )
+        .eq("project_id", contract.project.id)
+        .eq("role", "inspector"),
+    ]);
+  const failed =
+    keeper.error ??
+    leader.error ??
+    inspector.error ??
+    engineer.error ??
+    profile.error ??
+    members.error;
   if (failed) {
     console.error("report.access", failed.code);
     return null;
@@ -255,8 +357,10 @@ async function loadAccess(supabase: Supabase, contract: ContractData) {
   const access: ReportAccess = {
     userId,
     userName: profile.data?.full_name ?? "Pengguna",
-    canWrite: active && writer.data === true,
+    canWrite: active && (leader.data === true || inspector.data === true),
     isKeeper: active && keeper.data === true,
+    isTeamLeader: active && leader.data === true,
+    isEngineer: active && engineer.data === true,
   };
   return { access, members: members.data ?? [] };
 }
@@ -264,6 +368,7 @@ async function loadAccess(supabase: Supabase, contract: ContractData) {
 export async function loadReportPage(
   code: string,
   date: string,
+  versionNo?: number,
 ): Promise<NotOk | { kind: "ok"; data: ReportPage }> {
   if (!isIsoDate(date)) return { kind: "not-found" };
   const state = await loadContract(code);
@@ -282,7 +387,7 @@ export async function loadReportPage(
   };
   const paths = itemPaths(contract.rows);
   const [found, totals, prior] = await Promise.all([
-    loadSnapshot(supabase, project, date, paths, picOn(today)),
+    loadSnapshot(supabase, project, date, paths, picOn(today), versionNo),
     supabase.rpc("get_item_totals", { p_project: project.id, p_date: date }),
     supabase
       .from("daily_reports")
@@ -297,8 +402,13 @@ export async function loadReportPage(
     console.error("report.page", totals.error?.code, prior.error?.code);
     return { kind: "unavailable" };
   }
+  const viewingOld = Boolean(
+    found && currentVersion(found.versions)?.id !== found.revisionId,
+  );
   const open =
-    found?.report.status === "draf" || found?.report.status === "perlu-revisi";
+    !viewingOld &&
+    (found?.report.status === "draf" ||
+      found?.report.status === "perlu-revisi");
   // Laporan terkirim menampilkan PIC pada tanggal laporannya.
   const pic = !found || open ? picOn(today) : picOn(date);
   if (found) found.report.pic = pic;
@@ -316,7 +426,7 @@ export async function loadReportPage(
   const events = found
     ? await supabase
         .from("audit_events")
-        .select("id, operation, occurred_at, changes")
+        .select("id, operation, reason, occurred_at, changes")
         .eq("project_id", project.id)
         .like("operation", "report.%")
         .eq("changes->>report_id", found.reportId)
@@ -372,10 +482,21 @@ export async function loadReportPage(
           .map((r) => [paths.get(r.id) ?? r.code, r.id]),
       ),
       snapshot: found ?? null,
+      viewingOld,
+      noteId: randomUUID(),
+      ownReport: Boolean(
+        found &&
+        who.access.userId &&
+        (found.submittedBy === who.access.userId ||
+          Object.values(found.contributions).some(
+            (c) => c.authorId === who.access.userId,
+          )),
+      ),
       previous: previous?.report ?? null,
       history: (events?.data ?? []).map((e) => ({
         id: e.id,
         text: historyText(e.operation, e.changes),
+        reason: e.reason,
         occurredAt: e.occurred_at,
       })),
     },
@@ -392,12 +513,13 @@ export function weekOf(start: string, date: string): number {
   return Math.floor((daysBetween(start, date) + weekday) / 7) + 1;
 }
 
-function historyText(operation: string, changes: unknown): string {
+export function historyText(operation: string, changes: unknown): string {
+  const raw = (k: string): unknown =>
+    typeof changes === "object" && changes !== null
+      ? Reflect.get(changes, k)
+      : null;
   const get = (k: string) => {
-    const v: unknown =
-      typeof changes === "object" && changes !== null
-        ? Reflect.get(changes, k)
-        : null;
+    const v = raw(k);
     return typeof v === "string" ? v : "";
   };
   const actor = get("actor_name") || "Sistem";
@@ -405,7 +527,19 @@ function historyText(operation: string, changes: unknown): string {
     case "report.create":
       return `${actor} membuat laporan`;
     case "report.submit":
-      return `${actor} mengirim laporan`;
+      return Number(raw("revision_no")) > 0
+        ? `${actor} mengirim ulang laporan`
+        : `${actor} mengirim laporan`;
+    case "report.approve":
+      return raw("self_approval") === true
+        ? `${actor} menyetujui laporan yang juga dikerjakannya`
+        : `${actor} menyetujui laporan`;
+    case "report.revision_request":
+      return `${actor} meminta revisi`;
+    case "report.revision_open":
+      return `${actor} membuka revisi atas laporan yang disetujui`;
+    case "report.revision_cancel":
+      return `${actor} membatalkan revisi`;
     case "report.contribution_edit":
       return `${actor} mengubah pekerjaan yang dicatat ${get("author_name")}`;
     case "report.contribution_delete":
@@ -417,8 +551,20 @@ function historyText(operation: string, changes: unknown): string {
 
 export interface ReportDay {
   date: string;
+  /** Versi yang berlaku bila sudah ada, selain itu versi yang berjalan. */
   status: DailyStatus | "belum-dibuat";
   summary: string;
+  /** Label revisi (LH-11): nomor versi terbaru dan revisi yang masih terbuka. */
+  revisionLabel: string | null;
+  /** Lebih dari satu versi: tombol Riwayat ditampilkan. */
+  hasVersions: boolean;
+}
+
+/** LH-12: satu pekerjaan yang menunggu tindakan pengguna ini. */
+export interface ReportTask {
+  date: string;
+  kind: "belum-diisi" | "draf" | "perlu-revisi" | "menunggu-persetujuan";
+  reason: string | null;
 }
 
 export interface ReportMonth {
@@ -431,6 +577,7 @@ export interface ReportMonth {
   previousMonth: string | null;
   nextMonth: string | null;
   days: ReportDay[];
+  tasks: ReportTask[];
 }
 
 const NIL_LABEL: Record<string, string> = {
@@ -438,6 +585,72 @@ const NIL_LABEL: Record<string, string> = {
   "tidak-ada-kegiatan": "Tidak ada kegiatan",
   dihentikan: "Dihentikan sementara",
 };
+
+const REVISION_STATE: Record<DailyStatus, string> = {
+  draf: "sedang diisi",
+  "perlu-revisi": "perlu diperbaiki",
+  "menunggu-persetujuan": "menunggu persetujuan",
+  disetujui: "",
+};
+
+/**
+ * LH-12 • Yang perlu ditindaklanjuti pengguna ini di seluruh masa pelaksanaan.
+ * Dibaca dari status laporan, sehingga hilang sendiri setelah ditangani.
+ */
+async function loadTasks(
+  supabase: Supabase,
+  projectId: string,
+  access: ReportAccess,
+  from: string,
+  to: string,
+): Promise<ReportTask[] | null> {
+  const decides = access.isTeamLeader || access.isEngineer;
+  if (!access.isKeeper && !decides) return [];
+  const [open, filled] = await Promise.all([
+    supabase
+      .from("daily_revisions")
+      .select(
+        "status, revision_reason, report:daily_reports!daily_revisions_report_id_project_id_fkey(report_date)",
+      )
+      .eq("project_id", projectId)
+      .neq("status", "disetujui")
+      .is("closed_as", null),
+    supabase
+      .from("daily_reports")
+      .select("report_date")
+      .eq("project_id", projectId),
+  ]);
+  if (open.error || filled.error) {
+    console.error("report.tasks", open.error?.code, filled.error?.code);
+    return null;
+  }
+  const tasks: ReportTask[] = [];
+  for (const r of open.data) {
+    if (r.status === "disetujui") continue;
+    const waiting = r.status === "menunggu-persetujuan";
+    if (waiting ? decides : access.isKeeper)
+      tasks.push({
+        date: r.report.report_date,
+        kind: r.status,
+        reason: waiting ? null : r.revision_reason,
+      });
+  }
+  if (access.isKeeper && !access.isTeamLeader) {
+    const have = new Set(filled.data.map((r) => r.report_date));
+    for (let d = from; d <= to; d = addDays(d, 1))
+      if (!have.has(d))
+        tasks.push({ date: d, kind: "belum-diisi", reason: null });
+  }
+  const order = {
+    "perlu-revisi": 0,
+    "menunggu-persetujuan": 1,
+    draf: 2,
+    "belum-diisi": 3,
+  };
+  return tasks.sort(
+    (a, b) => order[a.kind] - order[b.kind] || a.date.localeCompare(b.date),
+  );
+}
 
 /** Daftar laporan satu bulan, termasuk tanggal yang belum diisi. */
 export async function loadReportMonth(
@@ -469,7 +682,7 @@ export async function loadReportMonth(
     const { data, error } = await supabase
       .from("daily_reports")
       .select(
-        "report_date, daily_revisions(revision_no, status, condition, daily_contributions(author_name))",
+        "report_date, approved_revision_id, revisions:daily_revisions!daily_revisions_report_id_project_id_fkey(id, revision_no, status, closed_as, condition, daily_contributions(author_name))",
       )
       .eq("project_id", contract.project.id)
       .gte("report_date", from)
@@ -480,12 +693,23 @@ export async function loadReportMonth(
     }
     const byDate = new Map(data.map((r) => [r.report_date, r]));
     for (let d = to; d >= from; d = addDays(d, -1)) {
-      const rev = byDate
-        .get(d)
-        ?.daily_revisions.slice()
-        .sort((a, b) => b.revision_no - a.revision_no)[0];
-      if (!rev) {
-        days.push({ date: d, status: "belum-dibuat", summary: "" });
+      const found = byDate.get(d);
+      const versions = (found?.revisions ?? []).map((r) => ({
+        ...r,
+        no: r.revision_no,
+        closedAs: r.closed_as,
+      }));
+      const current = currentVersion(versions);
+      const rev =
+        versions.find((r) => r.id === found?.approved_revision_id) ?? current;
+      if (!rev || !current) {
+        days.push({
+          date: d,
+          status: "belum-dibuat",
+          summary: "",
+          revisionLabel: null,
+          hasVersions: false,
+        });
         continue;
       }
       const list = rev.daily_contributions;
@@ -496,14 +720,27 @@ export async function loadReportMonth(
         summary:
           NIL_LABEL[rev.condition ?? ""] ??
           `${list.length} pekerjaan${names.length ? ` • ${names.join(", ")}` : ""}`,
+        revisionLabel:
+          current.id !== rev.id
+            ? `Revisi ${current.no} ${REVISION_STATE[current.status]}`
+            : rev.no > 0
+              ? `Revisi ${rev.no}`
+              : null,
+        hasVersions: versions.length > 1,
       });
     }
   }
+  const tasks =
+    started && contract.project.status === "aktif"
+      ? await loadTasks(supabase, contract.project.id, who.access, start, last)
+      : [];
+  if (!tasks) return { kind: "unavailable" };
   return {
     kind: "ok",
     data: {
       contract,
       today,
+      tasks,
       canWrite: who.access.canWrite,
       canOpenToday: who.access.canWrite && started && today <= end,
       month,

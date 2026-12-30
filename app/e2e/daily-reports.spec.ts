@@ -79,7 +79,7 @@ async function dbReport() {
   const { data, error } = await serviceClient()
     .from("daily_reports")
     .select(
-      "id, report_no, daily_revisions(status, submitted_name, daily_contributions(id, author_name, volume::text, daily_photos(id)))",
+      "id, report_no, daily_revisions!daily_revisions_report_id_project_id_fkey(status, submitted_name, daily_contributions(id, author_name, volume::text, daily_photos(id)))",
     )
     .eq("project_id", projectId)
     .eq("report_date", TODAY);

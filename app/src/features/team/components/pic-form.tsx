@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -10,6 +10,7 @@ import {
   textareaClass,
 } from "@/components/ui/form-field";
 import type { FormState } from "@/shared/form-state";
+import { formatDateShortYear } from "@/lib/format";
 import { transferPic } from "../actions";
 import { expectedPicFor, type PicPeriod } from "../pic";
 
@@ -27,6 +28,20 @@ interface PicFormProps {
   /** Inspector aktif di tim (bukan PIC) lalu orang lain. */
   teamInspectors: Person[];
   others: Person[];
+  openReports: { date: string; isRevision: boolean }[];
+}
+
+function handoverText(open: PicFormProps["openReports"]): string {
+  if (!open.length) return "Tidak ada draf atau revisi laporan yang dialihkan.";
+  const shown = open
+    .slice(0, 5)
+    .map(
+      (r) =>
+        `${formatDateShortYear(r.date)} (${r.isRevision ? "revisi" : "draf"})`,
+    )
+    .join(", ");
+  const rest = open.length > 5 ? ` dan ${open.length - 5} lainnya` : "";
+  return `Laporan yang dilanjutkan PIC pengganti: ${shown}${rest}.`;
 }
 
 /** AK-01: pilih pengganti, tanggal mulai dan alasan. */
@@ -38,13 +53,21 @@ export function PicForm({
   picPeriods,
   teamInspectors,
   others,
+  openReports,
 }: PicFormProps) {
   const router = useRouter();
   const [state, action, pending] = useActionState<FormState, FormData>(
-    transferPic,
+    // Versi PIC dihitung dari tanggal di formulir saat dikirim, bukan dari state:
+    // tanggal yang dipilih sebelum halaman aktif tidak pernah masuk ke state.
+    (prev, data) => {
+      data.set(
+        "expectedMemberId",
+        expectedPicFor(String(data.get("start")), picPeriods) ?? "",
+      );
+      return transferPic(prev, data);
+    },
     {},
   );
-  const [start, setStart] = useState(today);
   const v = state.values ?? {};
   const e = state.errors ?? {};
   const label = hasPic ? "Ganti PIC" : "Tetapkan PIC";
@@ -64,11 +87,6 @@ export function PicForm({
       ) : null}
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="operationId" value={operationId} />
-      <input
-        type="hidden"
-        name="expectedMemberId"
-        value={expectedPicFor(start, picPeriods) ?? ""}
-      />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="pic-user" label="Inspector pengganti" error={e.newUserId}>
           {(a) => (
@@ -105,8 +123,7 @@ export function PicForm({
               type="date"
               name="start"
               min={today}
-              value={start}
-              onChange={(ev) => setStart(ev.target.value)}
+              defaultValue={v.start ?? today}
               className={fieldClass}
             />
           )}
@@ -116,7 +133,7 @@ export function PicForm({
         id="pic-reason"
         label="Alasan pergantian"
         error={e.reason}
-        hint="Draf dan revisi laporan yang perlu dialihkan: tidak ada."
+        hint={handoverText(openReports)}
       >
         {(a) => (
           <textarea
