@@ -240,3 +240,162 @@ export async function prepareActivation(db: Db, projectId: string) {
   if (targets.length)
     fail("target", (await db.from("plan_targets").insert(targets)).error);
 }
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0xff, 0xd9]);
+
+/**
+ * Laporan harian lengkap yang dibuat, dikirim dan disetujui satu Team Leader
+ * (dengan alasan K1). Tanpa volume = laporan nihil "Libur". Bila tanggalnya
+ * sudah disetujui, revisi dibuka dahulu dan volume pekerjaan itu diganti.
+ */
+export async function approveDay(
+  tl: Db,
+  projectId: string,
+  date: string,
+  volumes: Readonly<Record<string, string>> = {},
+): Promise<void> {
+  const must = <T>(
+    what: string,
+    r: { data: T; error: { message: string } | null },
+  ): NonNullable<T> => {
+    if (r.error || r.data === null || r.data === undefined)
+      throw new Error(`approveDay ${date} ${what}: ${r.error?.message}`);
+    return r.data;
+  };
+  const check = (what: string, r: { error: { message: string } | null }) => {
+    if (r.error)
+      throw new Error(`approveDay ${date} ${what}: ${r.error.message}`);
+  };
+  const report = must(
+    "buka",
+    await tl.rpc("open_daily_report", { p_project: projectId, p_date: date }),
+  );
+  const row = must(
+    "baca",
+    await tl
+      .from("daily_reports")
+      .select("approved_revision_id")
+      .eq("id", report)
+      .single(),
+  );
+  if (row.approved_revision_id)
+    check(
+      "revisi",
+      await tl.rpc("open_daily_revision", {
+        p_report: report,
+        p_reason: "Koreksi volume uji",
+        p_operation_id: crypto.randomUUID(),
+      }),
+    );
+  const load = async () =>
+    must(
+      "versi",
+      await tl
+        .from("daily_revisions")
+        .select(
+          "id, recap_version, daily_contributions(id, version, work_item_id)",
+        )
+        .eq("report_id", report)
+        .order("revision_no", { ascending: false })
+        .limit(1)
+        .single(),
+    );
+  let rev = await load();
+  const entries = Object.entries(volumes);
+  const fine = { condition: "baik", start: "", end: "" };
+  check(
+    "rekap",
+    await tl.rpc("save_daily_recap", {
+      p_revision: rev.id,
+      p_expected_version: rev.recap_version,
+      p_recap: {
+        condition: entries.length ? "ada-kegiatan" : "libur",
+        condition_reason: entries.length ? "" : "Libur uji",
+        work_start: entries.length ? "07:30" : "",
+        work_end: entries.length ? "16:30" : "",
+        has_material: false,
+        has_issue: false,
+        notes: "",
+        workforce: entries.length ? { pekerja: 8 } : {},
+        weather: { pagi: fine, siang: fine, sore: fine },
+        materials: [],
+        issues: [],
+      },
+    }),
+  );
+  for (const [item, volume] of entries) {
+    const old = rev.daily_contributions.find((c) => c.work_item_id === item);
+    const id = old?.id ?? crypto.randomUUID();
+    check(
+      "volume",
+      await tl.rpc("save_contribution", {
+        p_revision: rev.id,
+        p_id: id,
+        p_expected_version: old?.version ?? 0,
+        p_work_item: item,
+        p_location: "STA 0+100",
+        p_description: "",
+        p_volume: volume,
+      }),
+    );
+    if (old) continue;
+    const photo = crypto.randomUUID();
+    check(
+      "unggah foto",
+      await tl.storage
+        .from("laporan-foto")
+        .upload(`${projectId}/${id}/${photo}.jpg`, JPEG, {
+          contentType: "image/jpeg",
+        }),
+    );
+    check(
+      "foto",
+      await tl.rpc("add_report_photo", {
+        p_id: photo,
+        p_contribution: id,
+        p_name: "uji.jpg",
+      }),
+    );
+  }
+  rev = await load();
+  check(
+    "kirim",
+    await tl.rpc("submit_daily_report", {
+      p_revision: rev.id,
+      p_expected_recap: rev.recap_version,
+      p_seen: Object.fromEntries(
+        rev.daily_contributions.map((c) => [c.id, c.version]),
+      ),
+      p_operation_id: crypto.randomUUID(),
+    }),
+  );
+  check(
+    "setujui",
+    await tl.rpc("approve_daily_report", {
+      p_revision: rev.id,
+      p_self_reason: "Data uji sintetis",
+      p_operation_id: crypto.randomUUID(),
+    }),
+  );
+}
+
+/** Hapus berkas uji di bucket privat proyek ini. */
+export async function removeProjectFiles(
+  db: Db,
+  projectId: string,
+): Promise<void> {
+  const sources = [
+    ["laporan-foto", "daily_photos"],
+    ["bukti-ukur", "measurement_evidence"],
+  ] as const;
+  for (const [bucket, table] of sources) {
+    const { data } = await db
+      .from(table)
+      .select("path")
+      .eq("project_id", projectId);
+    if (data?.length)
+      await db.storage
+        .from(bucket)
+        .remove([...new Set(data.map((p) => p.path))]);
+  }
+}

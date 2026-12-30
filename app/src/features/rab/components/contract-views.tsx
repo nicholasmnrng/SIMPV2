@@ -120,7 +120,7 @@ export function Header({
         {tab(`${base}/kontrak`, "Identitas kontrak", current === "kontrak")}
         {tab(`${base}/rab`, "RAB", current === "rab")}
         {tab(`${base}/jadwal`, "Jadwal", current === "jadwal")}
-        {tab(`${base}/laporan`, "Laporan harian", current === "laporan")}
+        {tab(`${base}/laporan`, "Laporan", current === "laporan")}
         {tab(base, "Tim proyek", false)}
       </nav>
     </header>

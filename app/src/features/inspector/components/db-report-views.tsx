@@ -19,6 +19,7 @@ import {
   versionName,
   versionState,
 } from "@/features/reports/versions";
+import { ReportTabs } from "@/features/measurement/components/report-tabs";
 import { isEditable } from "@/features/reports/workflow";
 import { formatEventTime } from "@/features/team/history";
 import { formatDateWeekday, parseIsoDate } from "@/lib/format";
@@ -118,6 +119,7 @@ export async function ReportMonthView({
     <div className="flex flex-col gap-4">
       <Header d={d.contract} current="laporan" />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        <ReportTabs base={base} current="harian" />
         {d.canOpenToday ? (
           <OpenReportForm
             projectId={project.id}
@@ -193,7 +195,13 @@ export async function ReportMonthView({
                         </span>
                       ) : null}
                     </span>
-                    <ReportStatusBadge status={day.status} />
+                    {day.optional ? (
+                      <span className="text-[13px] text-muted-foreground">
+                        Opsional
+                      </span>
+                    ) : (
+                      <ReportStatusBadge status={day.status} />
+                    )}
                   </Link>
                   {day.hasVersions ? (
                     <Link

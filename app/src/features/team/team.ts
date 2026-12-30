@@ -102,8 +102,9 @@ export async function loadProjectTeam(code: string): Promise<TeamState> {
       .from("audit_events")
       .select("id, operation, reason, occurred_at, changes")
       .eq("project_id", p.id)
-      // Riwayat laporan harian tampil di laporannya, bukan di riwayat tim.
+      // Riwayat laporan dan hasil ukur tampil di halamannya, bukan di riwayat tim.
       .not("operation", "like", "report.%")
+      .not("operation", "like", "measurement.%")
       .order("occurred_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(20),

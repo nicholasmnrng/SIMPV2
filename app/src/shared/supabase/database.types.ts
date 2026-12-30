@@ -773,6 +773,309 @@ export type Database = {
           },
         ];
       };
+      measured_items: {
+        Row: {
+          approval_id: string;
+          daily_volume: number;
+          measured_volume: number | null;
+          project_id: string;
+          reason: string;
+          work_item_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approval_id: string;
+          daily_volume: number;
+          measured_volume?: number | null;
+          project_id: string;
+          reason?: string;
+          work_item_id: string;
+        };
+        Update: {
+          approval_id?: string;
+          daily_volume?: number;
+          measured_volume?: number | null;
+          project_id?: string;
+          reason?: string;
+          work_item_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "measured_items_approval_id_project_id_fkey";
+            columns: ["approval_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "measurement_approvals";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "measured_items_work_item_id_project_id_fkey";
+            columns: ["work_item_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "work_items";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
+      measurement_allocations: {
+        Row: {
+          approval_id: string;
+          month_no: number;
+          project_id: string;
+          volume: number;
+          work_item_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approval_id: string;
+          month_no: number;
+          project_id: string;
+          volume: number;
+          work_item_id: string;
+        };
+        Update: {
+          approval_id?: string;
+          month_no?: number;
+          project_id?: string;
+          volume?: number;
+          work_item_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "measurement_allocations_approval_id_project_id_fkey";
+            columns: ["approval_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "measurement_approvals";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "measurement_allocations_approval_id_work_item_id_fkey";
+            columns: ["approval_id", "work_item_id"];
+            isOneToOne: false;
+            referencedRelation: "measured_items";
+            referencedColumns: ["approval_id", "work_item_id"];
+          },
+        ];
+      };
+      measurement_approvals: {
+        Row: {
+          approved_at: string | null;
+          approved_by: string | null;
+          approved_name: string | null;
+          contract_version_id: string | null;
+          created_at: string;
+          draft_version: number;
+          id: string;
+          measured_by: string | null;
+          measured_name: string | null;
+          period_id: string;
+          plan_id: string | null;
+          project_id: string;
+          revision_reason: string | null;
+          updated_at: string;
+          version_no: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          approved_at?: string | null;
+          approved_by?: string | null;
+          approved_name?: string | null;
+          contract_version_id?: string | null;
+          created_at?: string;
+          draft_version?: number;
+          id?: string;
+          measured_by?: string | null;
+          measured_name?: string | null;
+          period_id: string;
+          plan_id?: string | null;
+          project_id: string;
+          revision_reason?: string | null;
+          updated_at?: string;
+          version_no: number;
+        };
+        Update: {
+          approved_at?: string | null;
+          approved_by?: string | null;
+          approved_name?: string | null;
+          contract_version_id?: string | null;
+          created_at?: string;
+          draft_version?: number;
+          id?: string;
+          measured_by?: string | null;
+          measured_name?: string | null;
+          period_id?: string;
+          plan_id?: string | null;
+          project_id?: string;
+          revision_reason?: string | null;
+          updated_at?: string;
+          version_no?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "measurement_approvals_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "measurement_approvals_contract_version_id_project_id_fkey";
+            columns: ["contract_version_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_versions";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "measurement_approvals_measured_by_fkey";
+            columns: ["measured_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "measurement_approvals_period_id_project_id_fkey";
+            columns: ["period_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "measurement_periods";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "measurement_approvals_plan_id_project_id_fkey";
+            columns: ["plan_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "plans";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
+      measurement_evidence: {
+        Row: {
+          approval_id: string;
+          created_at: string;
+          id: string;
+          name: string;
+          path: string;
+          project_id: string;
+          uploaded_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          approval_id: string;
+          created_at?: string;
+          id: string;
+          name: string;
+          path: string;
+          project_id: string;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          approval_id?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          path?: string;
+          project_id?: string;
+          uploaded_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "measurement_evidence_approval_id_project_id_fkey";
+            columns: ["approval_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "measurement_approvals";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "measurement_evidence_uploaded_by_fkey";
+            columns: ["uploaded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      measurement_periods: {
+        Row: {
+          active_approval_id: string | null;
+          created_at: string;
+          id: string;
+          period_end: string;
+          period_start: string;
+          project_id: string;
+          week_no: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          active_approval_id?: string | null;
+          created_at?: string;
+          id?: string;
+          period_end: string;
+          period_start: string;
+          project_id: string;
+          week_no: number;
+        };
+        Update: {
+          active_approval_id?: string | null;
+          created_at?: string;
+          id?: string;
+          period_end?: string;
+          period_start?: string;
+          project_id?: string;
+          week_no?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "measurement_active_fkey";
+            columns: ["active_approval_id", "id"];
+            isOneToOne: false;
+            referencedRelation: "measurement_approvals";
+            referencedColumns: ["id", "period_id"];
+          },
+          {
+            foreignKeyName: "measurement_periods_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      measurement_sources: {
+        Row: {
+          approval_id: string;
+          project_id: string;
+          report_date: string;
+          revision_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approval_id: string;
+          project_id: string;
+          report_date: string;
+          revision_id: string;
+        };
+        Update: {
+          approval_id?: string;
+          project_id?: string;
+          report_date?: string;
+          revision_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "measurement_sources_approval_id_project_id_fkey";
+            columns: ["approval_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "measurement_approvals";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "measurement_sources_revision_id_project_id_fkey";
+            columns: ["revision_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_revisions";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
       plan_targets: {
         Row: {
           plan_id: string;
@@ -1049,11 +1352,30 @@ export type Database = {
         };
         Returns: undefined;
       };
+      approve_measurement: {
+        Args: {
+          p_approval: string;
+          p_expected_version: number;
+          p_operation_id: string;
+        };
+        Returns: undefined;
+      };
+      approved_daily_volumes: {
+        Args: { p_from: string; p_project: string; p_to: string };
+        Returns: {
+          volume: number;
+          work_item_id: string;
+        }[];
+      };
       begin_report_decision: {
         Args: { p_project: string };
         Returns: undefined;
       };
       can_see_profile: { Args: { p_target: string }; Returns: boolean };
+      can_use_measurement_file: {
+        Args: { p_action: string; p_path: string };
+        Returns: boolean;
+      };
       can_use_report_photo: {
         Args: { p_action: string; p_path: string };
         Returns: boolean;
@@ -1073,6 +1395,17 @@ export type Database = {
           path: string;
           value: number;
           work_item_id: string;
+        }[];
+      };
+      contract_month_no: {
+        Args: { p_date: string; p_start: string };
+        Returns: number;
+      };
+      contract_week_bounds: {
+        Args: { p_end: string; p_start: string; p_week: number };
+        Returns: {
+          week_end: string;
+          week_start: string;
         }[];
       };
       contract_week_count: {
@@ -1104,6 +1437,7 @@ export type Database = {
           work_item_id: string;
         }[];
       };
+      get_measurement_summary: { Args: { p_project: string }; Returns: Json };
       has_project_role: {
         Args: {
           p_project: string;
@@ -1186,6 +1520,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      measurement_issues: { Args: { p_approval: string }; Returns: string[] };
       open_daily_report: {
         Args: { p_date: string; p_project: string };
         Returns: string;
@@ -1234,6 +1569,19 @@ export type Database = {
         Args: { p_expected_version: number; p_recap: Json; p_revision: string };
         Returns: number;
       };
+      save_measurement: {
+        Args: {
+          p_expected_version: number;
+          p_items: Json;
+          p_project: string;
+          p_revision_reason: string;
+          p_week: number;
+        };
+        Returns: {
+          approval_id: string;
+          draft_version: number;
+        }[];
+      };
       save_rab: {
         Args: {
           p_expected_revision: number;
@@ -1270,6 +1618,15 @@ export type Database = {
           other: number;
           work_item_id: string;
         }[];
+      };
+      set_measurement_evidence: {
+        Args: {
+          p_approval: string;
+          p_id: string;
+          p_name?: string;
+          p_path: string;
+        };
+        Returns: string;
       };
       set_project_status: {
         Args: {

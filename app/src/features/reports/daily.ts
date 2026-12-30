@@ -8,6 +8,7 @@ import {
   loadContract,
 } from "@/features/rab/contract";
 import { dbNumberToInput } from "@/features/rab/contract-input";
+import { isRequiredDay } from "@/features/measurement/periods";
 import type { RabRow } from "@/features/rab/types";
 import { isIsoDate } from "@/shared/form-state";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
@@ -558,6 +559,8 @@ export interface ReportDay {
   revisionLabel: string | null;
   /** Lebih dari satu versi: tombol Riwayat ditampilkan. */
   hasVersions: boolean;
+  /** Hari Minggu tanpa laporan: tidak wajib diisi (K2). */
+  optional: boolean;
 }
 
 /** LH-12: satu pekerjaan yang menunggu tindakan pengguna ini. */
@@ -638,7 +641,7 @@ async function loadTasks(
   if (access.isKeeper && !access.isTeamLeader) {
     const have = new Set(filled.data.map((r) => r.report_date));
     for (let d = from; d <= to; d = addDays(d, 1))
-      if (!have.has(d))
+      if (isRequiredDay(d) && !have.has(d))
         tasks.push({ date: d, kind: "belum-diisi", reason: null });
   }
   const order = {
@@ -709,6 +712,7 @@ export async function loadReportMonth(
           summary: "",
           revisionLabel: null,
           hasVersions: false,
+          optional: !isRequiredDay(d),
         });
         continue;
       }
@@ -727,6 +731,7 @@ export async function loadReportMonth(
               ? `Revisi ${rev.no}`
               : null,
         hasVersions: versions.length > 1,
+        optional: false,
       });
     }
   }

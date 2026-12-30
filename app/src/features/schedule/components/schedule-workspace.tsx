@@ -126,6 +126,8 @@ export interface SchedulePersistence {
   readOnlyNote: string;
   /** Tanggal hari ini di zona proyek (penanda minggu berjalan). */
   referenceDate: string;
+  /** Realisasi resmi kumulatif per minggu; null = belum ada pengesahan. */
+  realization: (number | null)[] | null;
   initialNotice?: string;
   /**
    * Syarat aktivasi di luar jadwal yang belum terpenuhi (mis. identitas
@@ -298,9 +300,11 @@ function ScheduleEditor({
   );
   const syncPending =
     !!sync?.pending || (editable && !!persistence?.rabChanged);
-  // Realisasi resmi dari database menyusul modul pengesahan (T07).
   const realization = useMemo(
-    () => (persistence ? null : officialCumulative(slug, version, W)),
+    () =>
+      persistence
+        ? persistence.realization
+        : officialCumulative(slug, version, W),
     [persistence, slug, version, W],
   );
   const currentWeek = weekOfDate(

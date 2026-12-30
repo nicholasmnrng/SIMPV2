@@ -32,6 +32,8 @@ export interface DbScheduleProps {
   >;
   rows: RabRow[];
   entries: ScheduleEntries;
+  /** Realisasi resmi kumulatif per minggu; null = belum ada pengesahan. */
+  realization: (number | null)[] | null;
   basis: unknown;
   /** Syarat aktivasi di luar jadwal (identitas kontrak PR-01). */
   blockers: string[];
@@ -123,6 +125,7 @@ export function DbScheduleWorkspace(props: DbScheduleProps) {
         readOnlyNote: props.lockedNote,
         blockers: props.blockers,
         referenceDate: props.today,
+        realization: props.realization,
         initialNotice: flash,
         toolbar: props.canEdit ? (
           <>

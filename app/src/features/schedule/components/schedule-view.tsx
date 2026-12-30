@@ -5,6 +5,7 @@ import {
   stateNotice,
 } from "@/features/rab/components/contract-views";
 import { identityActivationIssues } from "@/features/rab/contract-input";
+import { loadProjectRealization } from "@/features/measurement/measurement";
 import { loadSchedule } from "../plan";
 import { DbScheduleWorkspace } from "./db-schedule-workspace";
 
@@ -17,6 +18,7 @@ export async function ScheduleView({ code }: { code: string }) {
   const state = await loadSchedule(code);
   if (state.kind !== "ok") return stateNotice(state.kind);
   const { contract: d, plan, activationIssues } = state.data;
+  const realization = await loadProjectRealization(d);
   const frozen = plan.status === "acuan";
   const note = frozen
     ? "Jadwal awal sudah menjadi acuan tetap sejak aktivasi. Perubahan melalui revisi jadwal atau CCO & Addendum."
@@ -73,6 +75,7 @@ export async function ScheduleView({ code }: { code: string }) {
         }}
         rows={d.rows}
         entries={state.data.entries}
+        realization={realization}
         basis={plan.basis}
         blockers={identityActivationIssues(d.identity)}
       />
