@@ -117,6 +117,7 @@ describe("CCO dan addendum", () => {
     volume: string,
     parts: { version: string; volume: string }[] = [],
     item = pipe,
+    daily = volume,
   ) => {
     const { data, error } = await as("tl")
       .rpc("save_measurement", {
@@ -127,9 +128,9 @@ describe("CCO dan addendum", () => {
         p_items: [
           {
             work_item_id: item,
-            daily: volume,
+            daily,
             measured: volume,
-            reason: "",
+            reason: daily === volume ? "" : "Pengukuran bersama",
             allocations: [],
             parts,
           },
@@ -511,6 +512,44 @@ describe("CCO dan addendum", () => {
     const lost = await measure(3, version, "2", [], lid);
     expect(lost.error).not.toBeNull();
     version = lost.draft_version;
+    // Hasil ukur 0 dengan pembagian lama 60 + 40 ditolak; draf berikutnya
+    // mengganti seluruh pembagian.
+    const stale = await measure(
+      3,
+      version,
+      "0",
+      split("60", "40"),
+      pipe,
+      "100",
+    );
+    expect(stale.error?.message).toContain(
+      "A.1: jumlah pembagian kontrak harus sama dengan hasil ukur",
+    );
+    const zero = await as("tl")
+      .rpc("save_measurement", {
+        p_project: project,
+        p_week: 3,
+        p_expected_version: stale.draft_version,
+        p_revision_reason: "",
+        p_items: [
+          {
+            work_item_id: pipe,
+            daily: "100",
+            measured: "0",
+            reason: "Pengukuran bersama",
+            allocations: [],
+            parts: [],
+          },
+        ],
+      })
+      .single();
+    expect(zero.error).toBeNull();
+    const left = await as("tl")
+      .from("measurement_version_parts")
+      .select("volume")
+      .eq("approval_id", stale.approval_id);
+    expect(left.data).toEqual([]);
+    version = zero.data!.draft_version;
     const ok = await measure(3, version, "100", split("60", "40"));
     expect(ok.error).toBeNull();
     const kept = await as("eko")

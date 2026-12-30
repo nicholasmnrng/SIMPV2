@@ -399,14 +399,16 @@ function SplitCells({
     const id = `${kind}-${itemId}${at > 0 ? `-${c.key}` : ""}`;
     // Hanya ada di satu kontrak: seluruh hasil ukur otomatis milik kontrak itu.
     const fixed = open.length === 1 && at === 0 ? measured : null;
-    const part = editable ? fixed : stored?.[c.key];
+    // Hasil ukur 0 tidak perlu dibagi: semua bagian 0.
+    const zero = measured === 0n && c.daily !== null;
+    const part = zero ? 0n : editable ? fixed : stored?.[c.key];
     return (
       <td
         key={c.key}
         role="cell"
         className="block py-1 xl:table-cell xl:px-2 xl:py-2 xl:align-top"
       >
-        {editable && values && c.daily !== null && open.length > 1 ? (
+        {editable && !zero && values && c.daily !== null && open.length > 1 ? (
           <>
             <label
               htmlFor={id}

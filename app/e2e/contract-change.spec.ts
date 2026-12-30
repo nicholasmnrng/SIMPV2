@@ -465,6 +465,14 @@ test("CC-08: hasil ukur minggu peralihan dibagi ke dua kontrak", async () => {
     tl.getByText("Jumlah pembagian 300 m, harus tepat 400 m."),
   ).toBeVisible();
   await part("Addendum 1").fill("300");
+  // Hasil ukur 0 tidak dibagi; pembagian lama tidak tampil sebagai isian.
+  const measured = tl.getByRole("textbox", {
+    name: /^Hasil Ukur .*Pemasangan/,
+  });
+  await measured.fill("0");
+  await expect(part("Kontrak awal")).toHaveCount(0);
+  await measured.fill("400");
+  await expect(part("Kontrak awal")).toHaveValue("100");
   await shots(tl, "minggu-peralihan");
   await tl.getByRole("button", { name: "Sahkan Minggu" }).click();
   await expect(tl.getByRole("status").first()).toContainText(

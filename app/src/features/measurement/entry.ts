@@ -236,13 +236,15 @@ export function toPayload(
     const split = splitVersions(item, contracts);
     const only = contracts.find((c) => item.byVersion[c.id]);
     if (measured === null && item.daily === 0n) return [];
+    // Hasil ukur 0 tidak dibagi; pembagian lama di layar tidak ikut disimpan.
+    const divided = measured !== null && measured > 0n;
     return {
       work_item_id: item.id,
       daily: dbText(item.daily),
       measured: measured === null ? null : dbText(measured),
       reason: row.reason.trim(),
       allocations:
-        months.length < 2 || measured === null
+        months.length < 2 || !divided
           ? []
           : months.flatMap((month) => {
               const v = readVolume(row.allocations[month] ?? "");
@@ -252,7 +254,7 @@ export function toPayload(
             }),
       // Pekerjaan yang hanya ada di satu versi: seluruhnya milik versi itu.
       parts:
-        contracts.length < 2 || measured === null
+        contracts.length < 2 || !divided
           ? []
           : split.length
             ? split.flatMap((c) => {

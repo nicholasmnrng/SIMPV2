@@ -222,6 +222,28 @@ describe("minggu peralihan kontrak (CC-08)", () => {
       { version: "baru", volume: "390.000000" },
     ]);
   });
+  it("hasil ukur diubah ke nol: pembagian lama tidak ikut disimpan", () => {
+    const saved = (measured: string) =>
+      toPayload(
+        [both],
+        {
+          pipa: row({
+            measured,
+            allocations: { 1: "60", 2: "40" },
+            parts: { lama: "60", baru: "40" },
+          }),
+        },
+        [1, 2],
+        contracts,
+      )[0];
+    expect(saved("100")?.parts).toHaveLength(2);
+    expect(saved("100")?.allocations).toHaveLength(2);
+    expect(saved("0")).toMatchObject({
+      measured: "0.000000",
+      allocations: [],
+      parts: [],
+    });
+  });
   it("sisa volume memakai dasar kontrak tiap minggu yang sudah disahkan", () => {
     const week = (n: number, done: number, contract: number) => ({
       week: n,
