@@ -372,7 +372,8 @@ export async function loadReportPage(
   versionNo?: number,
 ): Promise<NotOk | { kind: "ok"; data: ReportPage }> {
   if (!isIsoDate(date)) return { kind: "not-found" };
-  const state = await loadContract(code);
+  // Laporan lama tetap memakai versi kontraknya (CC-06).
+  const state = await loadContract(code, { reportDate: date });
   if (state.kind !== "ok") return state;
   const contract = state.data;
   const supabase = await createSupabaseServerClient();

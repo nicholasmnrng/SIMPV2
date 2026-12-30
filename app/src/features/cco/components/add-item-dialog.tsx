@@ -16,21 +16,17 @@ import { cn } from "@/lib/utils";
 type Field =
   "parentId" | "code" | "description" | "unit" | "volume" | "unitPrice";
 
-let seq = 0;
-
 export function AddItemDialog({
   open,
   onOpenChange,
-  slug,
-  changeId,
+  newId,
   rows,
   paths,
   onAdd,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  slug: string;
-  changeId: string;
+  newId: () => string;
   /** Baris tampil versi baru (untuk kelompok dan kode berikutnya). */
   rows: readonly RabRow[];
   paths: Map<string, string>;
@@ -83,7 +79,7 @@ export function AddItemDialog({
       return;
     }
     onAdd({
-      id: `${slug}:n:${changeId.split(":").at(-1)}-${Date.now().toString(36)}${(seq++).toString(36)}`,
+      id: newId(),
       parentId: v.parentId,
       kind: "item",
       code: v.code.trim(),

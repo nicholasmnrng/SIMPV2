@@ -12,6 +12,7 @@ import {
   signedVolume,
   type StoredRow,
   volumeText,
+  type WeekContract,
 } from "../entry";
 
 interface Props {
@@ -22,6 +23,8 @@ interface Props {
   stored: Readonly<Record<string, StoredRow>> | null;
   active: ReadonlyMap<string, bigint> | null;
   months: { no: number; label: string }[];
+  /** Kontrak yang berlaku dalam minggu ini; lebih dari satu = peralihan. */
+  contracts: WeekContract[];
   editable: boolean;
   showErrors: boolean;
   showCumulative: boolean;
@@ -75,7 +78,7 @@ const ErrorText = ({ id, children }: { id: string; children: string }) => (
  * alasan di dekat Hasil Ukur. Di bawah 1280 px setiap pekerjaan menjadi kartu.
  */
 export function MeasurementTable(props: Props) {
-  const { items, rows, stored, months, editable } = props;
+  const { items, rows, stored, months, contracts, editable } = props;
   const [showAll, setShowAll] = useState(false);
   const visible = items.filter((i) =>
     stored
@@ -83,7 +86,6 @@ export function MeasurementTable(props: Props) {
       : showAll || i.daily > 0n || (editable && rows[i.id]?.measured !== ""),
   );
   const hidden = editable ? items.length - visible.length : 0;
-  const split = months.length > 1;
   return (
     <section aria-label="Hasil ukur per pekerjaan">
       {visible.length ? (
@@ -101,13 +103,14 @@ export function MeasurementTable(props: Props) {
               <th className={cn(headClass, "w-32")}>Hasil Ukur</th>
               <th className={headClass}>Selisih</th>
               <th className={cn(headClass, "w-52 text-left")}>Alasan</th>
-              {split
-                ? months.map((m) => (
-                    <th key={m.no} className={cn(headClass, "w-28")}>
-                      {m.label}
-                    </th>
-                  ))
-                : null}
+              {[
+                ...(months.length > 1 ? months.map((m) => m.label) : []),
+                ...(contracts.length > 1 ? contracts.map((c) => c.label) : []),
+              ].map((label) => (
+                <th key={label} className={cn(headClass, "w-28")}>
+                  {label}
+                </th>
+              ))}
               {props.showCumulative ? (
                 <th className={headClass}>Kumulatif</th>
               ) : null}
@@ -150,6 +153,7 @@ function Row({
   stored,
   active,
   months,
+  contracts,
   editable,
   showErrors,
   showCumulative,
@@ -166,7 +170,6 @@ function Row({
   const cumulative = measured === null ? null : item.previous + measured;
   const percent =
     cumulative === null ? null : physical(cumulative, item.contract);
-  const split = months.length > 1;
   // Isian tidak sah dan volume berlebih langsung tampil; sisanya saat Sahkan.
   const errors = editable ? check?.errors : undefined;
   const measuredError =
@@ -177,10 +180,15 @@ function Row({
   const allFilled = months.every((m) => row?.allocations[m.no]);
   const allocationError =
     showErrors || allFilled ? errors?.allocation : undefined;
+  const partsFilled = contracts.every(
+    (c) => !item.byVersion[c.id] || row?.parts[c.id],
+  );
+  const partError = showErrors || partsFilled ? errors?.part : undefined;
   const name = `${item.code} ${item.description}`;
   const needsReason =
     (difference !== null && difference !== 0n) || Boolean(row?.reason);
   const fieldId = (kind: string) => `${kind}-${item.id}`;
+  const cells = { itemId: item.id, name, editable, measured };
 
   return (
     <tr
@@ -310,69 +318,36 @@ function Row({
           </>
         )}
       </td>
-      {split
-        ? months.map((m, at) => {
-            const id = fieldId("bulan") + (at ? `-${m.no}` : "");
-            const hint = item.dailyByMonth[m.no] ?? 0n;
-            const part = old?.allocations[m.no];
-            return (
-              <td
-                key={m.no}
-                role="cell"
-                className="block py-1 xl:table-cell xl:px-2 xl:py-2 xl:align-top"
-              >
-                {editable && row ? (
-                  <>
-                    <label
-                      htmlFor={id}
-                      className="mb-1 block text-sm font-medium xl:sr-only"
-                    >
-                      {m.label} <span className="sr-only">{name}</span>
-                    </label>
-                    <input
-                      id={id}
-                      data-column={`bulan-${m.no}`}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={row.allocations[m.no] ?? ""}
-                      aria-invalid={allocationError ? true : undefined}
-                      aria-describedby={cn(
-                        `${id}-harian`,
-                        allocationError && fieldId("bulan-error"),
-                      )}
-                      onKeyDown={moveRow}
-                      onChange={(e) =>
-                        onChange(item.id, {
-                          allocations: {
-                            ...row.allocations,
-                            [m.no]: e.currentTarget.value,
-                          },
-                        })
-                      }
-                      className={cn(inputClass, "text-right")}
-                    />
-                    <p
-                      id={`${id}-harian`}
-                      className="mt-1 text-[13px] text-muted-foreground"
-                    >
-                      Harian {volumeText(hint)}
-                    </p>
-                    {allocationError && at === 0 ? (
-                      <ErrorText id={fieldId("bulan-error")}>
-                        {allocationError}
-                      </ErrorText>
-                    ) : null}
-                  </>
-                ) : (
-                  <span className="flex items-baseline justify-between gap-3 xl:block">
-                    <Label>{m.label}</Label>
-                    {part === undefined ? "—" : volumeText(part)}
-                  </span>
-                )}
-              </td>
-            );
-          })
-        : null}
+      {months.length > 1 ? (
+        <SplitCells
+          {...cells}
+          kind="bulan"
+          columns={months.map((m) => ({
+            key: String(m.no),
+            label: m.label,
+            daily: item.dailyByMonth[m.no] ?? 0n,
+          }))}
+          values={row?.allocations}
+          stored={old?.allocations}
+          error={allocationError}
+          onChange={(allocations) => onChange(item.id, { allocations })}
+        />
+      ) : null}
+      {contracts.length > 1 ? (
+        <SplitCells
+          {...cells}
+          kind="versi"
+          columns={contracts.map((c) => ({
+            key: c.id,
+            label: c.label,
+            daily: item.byVersion[c.id]?.daily ?? null,
+          }))}
+          values={row?.parts}
+          stored={old?.parts}
+          error={partError}
+          onChange={(parts) => onChange(item.id, { parts })}
+        />
+      ) : null}
       {showCumulative ? (
         <td role="cell" className={cellClass}>
           <Label>Kumulatif</Label>
@@ -387,4 +362,89 @@ function Row({
       ) : null}
     </tr>
   );
+}
+
+/**
+ * Pembagian hasil ukur ke dua bulan kontrak (PG-08) atau ke kontrak sebelum dan
+ * sesudah tanggal berlaku (CC-08).
+ */
+function SplitCells({
+  kind,
+  itemId,
+  name,
+  columns,
+  values,
+  stored,
+  editable,
+  measured,
+  error,
+  onChange,
+}: {
+  kind: "bulan" | "versi";
+  itemId: string;
+  name: string;
+  /** daily null = pekerjaan tidak ada di kontrak itu. */
+  columns: { key: string; label: string; daily: bigint | null }[];
+  values: Record<string, string> | undefined;
+  stored: Record<string, bigint> | undefined;
+  editable: boolean;
+  measured: bigint | null;
+  error: string | undefined;
+  onChange: (values: Record<string, string>) => void;
+}) {
+  const open = columns.filter((c) => c.daily !== null);
+  const errorId = `${kind}-error-${itemId}`;
+  return columns.map((c) => {
+    const at = open.indexOf(c);
+    const id = `${kind}-${itemId}${at > 0 ? `-${c.key}` : ""}`;
+    // Hanya ada di satu kontrak: seluruh hasil ukur otomatis milik kontrak itu.
+    const fixed = open.length === 1 && at === 0 ? measured : null;
+    const part = editable ? fixed : stored?.[c.key];
+    return (
+      <td
+        key={c.key}
+        role="cell"
+        className="block py-1 xl:table-cell xl:px-2 xl:py-2 xl:align-top"
+      >
+        {editable && values && c.daily !== null && open.length > 1 ? (
+          <>
+            <label
+              htmlFor={id}
+              className="mb-1 block text-sm font-medium xl:sr-only"
+            >
+              {c.label} <span className="sr-only">{name}</span>
+            </label>
+            <input
+              id={id}
+              data-column={`${kind}-${c.key}`}
+              inputMode="decimal"
+              autoComplete="off"
+              value={values[c.key] ?? ""}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={cn(`${id}-harian`, error && errorId)}
+              onKeyDown={moveRow}
+              onChange={(e) =>
+                onChange({ ...values, [c.key]: e.currentTarget.value })
+              }
+              className={cn(inputClass, "text-right")}
+            />
+            <p
+              id={`${id}-harian`}
+              className="mt-1 text-[13px] text-muted-foreground"
+            >
+              Harian {volumeText(c.daily)}
+            </p>
+            {error && at === 0 ? (
+              <ErrorText id={errorId}>{error}</ErrorText>
+            ) : null}
+          </>
+        ) : (
+          <span className="flex items-baseline justify-between gap-3 xl:block">
+            <Label>{c.label}</Label>
+            {part == null ? "—" : volumeText(part)}
+          </span>
+        )}
+      </td>
+    );
+  });
 }

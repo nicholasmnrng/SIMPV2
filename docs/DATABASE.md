@@ -10,6 +10,7 @@ Rancangan T02. Konfirmasi melalui diagram relasi, migrasi SQL dan tes pada datab
 | daily_reports, daily_revisions | UNIQUE(project_id, report_date) pada induk dan UNIQUE(report_id, revision_no) pada revisi. Satu revisi terbuka, pointer versi disetujui mengacu anak dari induk yang sama. |
 | contributions, photos, workforce, weather, materials, issues | Kontribusi milik revisi dan penulis. Foto terkait kontribusi. Tenaga kerja direkap per revisi. Hindari referensi silang proyek dengan kunci relasi gabungan. |
 | measurement_periods, approvals, measured_items, allocations | Pengesahan berversi per periode. Simpan versi harian sumber dan dasar kontrak. Satu versi sah. Alokasi per batas periode harus sama dengan volume yang disahkan untuk tiap item. |
+| contract_changes, contract_change_files, measurement_version_parts | Dokumen CCO, addendum dan revisi jadwal terhadap versi dasar; terkunci setelah dicatat. Aktivasi membuat versi kontrak bertanggal (satu per tanggal) dan jadwalnya dalam satu transaksi. Laporan menunjuk versi yang berlaku pada tanggalnya. Hasil ukur minggu peralihan dibagi eksplisit per versi (K4 usulan). |
 | publications, audit_events | Arsip keluaran menyimpan sumber, versi template dan berkas. Catat pelaku, operasi, waktu, alasan, perubahan penting dan ID operasi unik. |
 
 Volume dan target memakai numeric dengan 6 desimal, harga 2, hasil kali minimal 8. Tetapkan presisi total dari nilai maksimum uji. Tanggal laporan memakai date menurut zona proyek. Waktu kejadian memakai timestamptz.

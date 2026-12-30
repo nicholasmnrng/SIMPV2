@@ -83,14 +83,176 @@ export type Database = {
           },
         ];
       };
+      contract_change_files: {
+        Row: {
+          change_id: string;
+          created_at: string;
+          id: string;
+          kind: string;
+          name: string;
+          path: string;
+          project_id: string;
+          uploaded_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          change_id: string;
+          created_at?: string;
+          id: string;
+          kind: string;
+          name: string;
+          path: string;
+          project_id: string;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          change_id?: string;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          name?: string;
+          path?: string;
+          project_id?: string;
+          uploaded_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contract_change_files_change_id_project_id_fkey";
+            columns: ["change_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_changes";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "contract_change_files_uploaded_by_fkey";
+            columns: ["uploaded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      contract_changes: {
+        Row: {
+          activated_at: string | null;
+          activated_name: string | null;
+          added: NonNullable<Json>;
+          base_version_id: string;
+          created_at: string;
+          created_by: string | null;
+          created_name: string;
+          doc_date: string | null;
+          draft_version: number;
+          duration_days: number | null;
+          edits: NonNullable<Json>;
+          effective_date: string | null;
+          id: string;
+          kind: string;
+          number: string;
+          official_value: number | null;
+          project_id: string;
+          reason: string;
+          recorded_at: string | null;
+          seq: number;
+          source_id: string | null;
+          status: string;
+          targets: Json | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          activated_at?: string | null;
+          activated_name?: string | null;
+          added?: NonNullable<Json>;
+          base_version_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          created_name: string;
+          doc_date?: string | null;
+          draft_version?: number;
+          duration_days?: number | null;
+          edits?: NonNullable<Json>;
+          effective_date?: string | null;
+          id: string;
+          kind: string;
+          number?: string;
+          official_value?: number | null;
+          project_id: string;
+          reason?: string;
+          recorded_at?: string | null;
+          seq: number;
+          source_id?: string | null;
+          status?: string;
+          targets?: Json | null;
+          updated_at?: string;
+        };
+        Update: {
+          activated_at?: string | null;
+          activated_name?: string | null;
+          added?: NonNullable<Json>;
+          base_version_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          created_name?: string;
+          doc_date?: string | null;
+          draft_version?: number;
+          duration_days?: number | null;
+          edits?: NonNullable<Json>;
+          effective_date?: string | null;
+          id?: string;
+          kind?: string;
+          number?: string;
+          official_value?: number | null;
+          project_id?: string;
+          reason?: string;
+          recorded_at?: string | null;
+          seq?: number;
+          source_id?: string | null;
+          status?: string;
+          targets?: Json | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contract_changes_base_version_id_project_id_fkey";
+            columns: ["base_version_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_versions";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "contract_changes_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "contract_changes_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "contract_changes_source_id_project_id_fkey";
+            columns: ["source_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_changes";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
       contract_versions: {
         Row: {
           activated_at: string | null;
           activated_by: string | null;
+          change_id: string | null;
           contract_id: string;
           created_at: string;
           document_date: string | null;
           document_number: string | null;
+          effective_date: string | null;
           end_date: string | null;
           id: string;
           label: string;
@@ -108,10 +270,12 @@ export type Database = {
         Insert: {
           activated_at?: string | null;
           activated_by?: string | null;
+          change_id?: string | null;
           contract_id: string;
           created_at?: string;
           document_date?: string | null;
           document_number?: string | null;
+          effective_date?: string | null;
           end_date?: string | null;
           id?: string;
           label?: string;
@@ -128,10 +292,12 @@ export type Database = {
         Update: {
           activated_at?: string | null;
           activated_by?: string | null;
+          change_id?: string | null;
           contract_id?: string;
           created_at?: string;
           document_date?: string | null;
           document_number?: string | null;
+          effective_date?: string | null;
           end_date?: string | null;
           id?: string;
           label?: string;
@@ -152,6 +318,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "contract_versions_change_fkey";
+            columns: ["change_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_changes";
+            referencedColumns: ["id", "project_id"];
           },
           {
             foreignKeyName: "contract_versions_contract_id_project_id_fkey";
@@ -1076,6 +1249,53 @@ export type Database = {
           },
         ];
       };
+      measurement_version_parts: {
+        Row: {
+          approval_id: string;
+          contract_version_id: string;
+          project_id: string;
+          volume: number;
+          work_item_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approval_id: string;
+          contract_version_id: string;
+          project_id: string;
+          volume: number;
+          work_item_id: string;
+        };
+        Update: {
+          approval_id?: string;
+          contract_version_id?: string;
+          project_id?: string;
+          volume?: number;
+          work_item_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "measurement_version_parts_approval_id_project_id_fkey";
+            columns: ["approval_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "measurement_approvals";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "measurement_version_parts_approval_id_work_item_id_fkey";
+            columns: ["approval_id", "work_item_id"];
+            isOneToOne: false;
+            referencedRelation: "measured_items";
+            referencedColumns: ["approval_id", "work_item_id"];
+          },
+          {
+            foreignKeyName: "measurement_version_parts_contract_version_id_project_id_fkey";
+            columns: ["contract_version_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_versions";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
       plan_targets: {
         Row: {
           plan_id: string;
@@ -1328,6 +1548,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      activate_contract_change: {
+        Args: {
+          p_change: string;
+          p_expected_version: number;
+          p_operation_id: string;
+        };
+        Returns: string;
+      };
       add_daily_note: {
         Args: { p_body: string; p_id: string; p_revision: string };
         Returns: undefined;
@@ -1367,11 +1595,19 @@ export type Database = {
           work_item_id: string;
         }[];
       };
+      begin_contract_change: {
+        Args: { p_project: string };
+        Returns: undefined;
+      };
       begin_report_decision: {
         Args: { p_project: string };
         Returns: undefined;
       };
       can_see_profile: { Args: { p_target: string }; Returns: boolean };
+      can_use_contract_file: {
+        Args: { p_action: string; p_path: string };
+        Returns: boolean;
+      };
       can_use_measurement_file: {
         Args: { p_action: string; p_path: string };
         Returns: boolean;
@@ -1388,6 +1624,35 @@ export type Database = {
         Args: { p_project: string };
         Returns: string[];
       };
+      contract_change_data_issues: {
+        Args: { p_change: string };
+        Returns: string[];
+      };
+      contract_change_issues: { Args: { p_change: string }; Returns: string[] };
+      contract_change_rows: {
+        Args: { p_change: string };
+        Returns: {
+          code: string;
+          description: string;
+          is_new: boolean;
+          kind: Database["public"]["Enums"]["rab_kind"];
+          parent_item_id: string;
+          pos: number;
+          removed: boolean;
+          unit: string;
+          unit_price: number;
+          volume: number;
+          work_item_id: string;
+        }[];
+      };
+      contract_change_targets: {
+        Args: { p_change: string };
+        Returns: {
+          proportion: number;
+          week: number;
+          work_item_id: string;
+        }[];
+      };
       contract_item_paths: {
         Args: { p_version: string };
         Returns: {
@@ -1400,6 +1665,68 @@ export type Database = {
       contract_month_no: {
         Args: { p_date: string; p_start: string };
         Returns: number;
+      };
+      contract_version_at: {
+        Args: { p_date: string; p_project: string };
+        Returns: {
+          activated_at: string | null;
+          activated_by: string | null;
+          change_id: string | null;
+          contract_id: string;
+          created_at: string;
+          document_date: string | null;
+          document_number: string | null;
+          effective_date: string | null;
+          end_date: string | null;
+          id: string;
+          label: string;
+          official_value: number | null;
+          project_id: string;
+          rab_revision: number;
+          start_date: string | null;
+          status: Database["public"]["Enums"]["contract_version_status"];
+          tax_label: string;
+          tax_rate: number | null;
+          updated_at: string;
+          version_no: number;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "contract_versions";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      contract_versions_in: {
+        Args: { p_from: string; p_project: string; p_to: string };
+        Returns: {
+          activated_at: string | null;
+          activated_by: string | null;
+          change_id: string | null;
+          contract_id: string;
+          created_at: string;
+          document_date: string | null;
+          document_number: string | null;
+          effective_date: string | null;
+          end_date: string | null;
+          id: string;
+          label: string;
+          official_value: number | null;
+          project_id: string;
+          rab_revision: number;
+          start_date: string | null;
+          status: Database["public"]["Enums"]["contract_version_status"];
+          tax_label: string;
+          tax_rate: number | null;
+          updated_at: string;
+          version_no: number;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "contract_versions";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
       };
       contract_week_bounds: {
         Args: { p_end: string; p_start: string; p_week: number };
@@ -1423,6 +1750,10 @@ export type Database = {
       daily_report_issues: { Args: { p_revision: string }; Returns: string[] };
       delete_contribution: {
         Args: { p_expected_version: number; p_id: string; p_revision: string };
+        Returns: string[];
+      };
+      discard_contract_change: {
+        Args: { p_change: string; p_expected_version: number };
         Returns: string[];
       };
       edit_report_photo: {
@@ -1455,15 +1786,52 @@ export type Database = {
           id: string;
         }[];
       };
+      lock_contract_change: {
+        Args: { p_change: string; p_expected_version: number };
+        Returns: {
+          activated_at: string | null;
+          activated_name: string | null;
+          added: NonNullable<Json>;
+          base_version_id: string;
+          created_at: string;
+          created_by: string | null;
+          created_name: string;
+          doc_date: string | null;
+          draft_version: number;
+          duration_days: number | null;
+          edits: NonNullable<Json>;
+          effective_date: string | null;
+          id: string;
+          kind: string;
+          number: string;
+          official_value: number | null;
+          project_id: string;
+          reason: string;
+          recorded_at: string | null;
+          seq: number;
+          source_id: string | null;
+          status: string;
+          targets: Json | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "contract_changes";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       lock_draft_contract: {
         Args: { p_project: string };
         Returns: {
           activated_at: string | null;
           activated_by: string | null;
+          change_id: string | null;
           contract_id: string;
           created_at: string;
           document_date: string | null;
           document_number: string | null;
+          effective_date: string | null;
           end_date: string | null;
           id: string;
           label: string;
@@ -1530,6 +1898,14 @@ export type Database = {
         Returns: string;
       };
       profile_name: { Args: { p_id: string }; Returns: string };
+      record_contract_change: {
+        Args: {
+          p_change: string;
+          p_expected_version: number;
+          p_operation_id: string;
+        };
+        Returns: undefined;
+      };
       report_operation_done: {
         Args: {
           p_id: string;
@@ -1544,6 +1920,15 @@ export type Database = {
         Returns: string;
       };
       require_reason: { Args: { p_reason: string }; Returns: string };
+      save_contract_change: {
+        Args: {
+          p_data: Json;
+          p_expected_version: number;
+          p_id: string;
+          p_project: string;
+        };
+        Returns: number;
+      };
       save_contract_identity: {
         Args: {
           p_expected_revision: number;
@@ -1619,6 +2004,16 @@ export type Database = {
           work_item_id: string;
         }[];
       };
+      set_contract_change_file: {
+        Args: {
+          p_change: string;
+          p_id: string;
+          p_kind?: string;
+          p_name?: string;
+          p_path: string;
+        };
+        Returns: undefined;
+      };
       set_measurement_evidence: {
         Args: {
           p_approval: string;
@@ -1657,6 +2052,14 @@ export type Database = {
           p_start: string;
         };
         Returns: string;
+      };
+      week_item_paths: {
+        Args: { p_from: string; p_project: string; p_to: string };
+        Returns: {
+          kind: Database["public"]["Enums"]["rab_kind"];
+          path: string;
+          work_item_id: string;
+        }[];
       };
     };
     Enums: {

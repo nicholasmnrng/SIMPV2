@@ -343,6 +343,8 @@ describe("hasil ukur mingguan", () => {
     };
     const cases: [number, string][][] = [
       [],
+      [[1, "390"]],
+      [[2, "390"]],
       [[1, "390.5"]],
       [
         [1, "250"],
@@ -359,6 +361,20 @@ describe("hasil ukur mingguan", () => {
       expect(error?.message).toContain("jumlah pembagian bulan");
       version = d.draft_version;
     }
+    // Bagian 0 yang diisi eksplisit sah (sama dengan entry.ts).
+    const zero = await saved(5, version, {
+      daily: "390",
+      measured: "390",
+      allocations: [
+        { month: 1, volume: "390" },
+        { month: 2, volume: "0" },
+      ],
+    });
+    version = zero.draft_version;
+    const issues = await admin.rpc("measurement_issues", {
+      p_approval: zero.approval_id,
+    });
+    expect(issues.data).toEqual([]);
     const ok = await attempt(
       [
         [1, "250"],

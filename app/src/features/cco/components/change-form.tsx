@@ -3,18 +3,16 @@ import { ArrowLeft } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { computeRab } from "@/features/rab/calc";
-import type { RabProject } from "@/features/rab/types";
 import { buildCalendar } from "@/features/schedule/calendar";
-import { calendarInput } from "@/features/schedule/data";
 import { cn } from "@/lib/utils";
 import { KIND_HINT, KIND_LABEL } from "../engine";
 import { DASH, formatDate, rupiahTotal } from "../format";
 import {
+  type ChangeActions,
   ChangeError,
-  createDraft,
   type DraftHeader,
-  useEffectiveContract,
-} from "../store";
+  useChangeSource,
+} from "../source";
 import type { ChangeKind } from "../types";
 
 const KINDS: ChangeKind[] = ["cco", "addendum", "jadwal"];
@@ -34,12 +32,15 @@ export function DocFields({
   kind,
   readOnly = false,
   errors = {},
+  files,
 }: {
   values: DocValues;
   onChange: (patch: Partial<DocValues>) => void;
   kind: ChangeKind;
   readOnly?: boolean;
   errors?: Partial<Record<keyof DocValues, string>>;
+  /** Daftar berkas; tanpa ini nama berkas contoh T01 yang ditampilkan. */
+  files?: React.ReactNode;
 }) {
   const uid = useId();
   const field = (
@@ -93,19 +94,32 @@ export function DocFields({
         placeholder:
           kind === "cco" ? "mis. CCO-02/PPK/I/2027" : "mis. 02/ADD/PPK/I/2027",
       })}
-      {field("supportDoc", "Dokumen pendukung (simulasi)", {
-        hint: "Nama berkas rujukan. Unggah berkas nyata belum tersedia pada prototipe.",
-      })}
+      {files === undefined
+        ? field("supportDoc", "Dokumen pendukung (simulasi)", {
+            hint: "Nama berkas rujukan. Unggah berkas nyata belum tersedia pada prototipe.",
+          })
+        : field("durationDays", "Durasi baru (hari kalender)", {
+            inputMode: "numeric",
+            hint: "Kosongkan bila durasi tetap.",
+          })}
       {field("docDate", "Tanggal dokumen", { type: "date" })}
       {field("effectiveDate", "Tanggal berlaku", {
         type: "date",
         hint: "Tanggal mendatang tidak mengganti kontrak yang berlaku hari ini.",
       })}
-      {field("durationDays", "Durasi baru (hari kalender)", {
-        inputMode: "numeric",
-        hint: "Kosongkan bila durasi tetap.",
-      })}
-      {kind !== "cco" && values.approvalDoc !== undefined
+      {files === undefined
+        ? field("durationDays", "Durasi baru (hari kalender)", {
+            inputMode: "numeric",
+            hint: "Kosongkan bila durasi tetap.",
+          })
+        : null}
+      {kind === "addendum" && values.officialValue !== undefined
+        ? field("officialValue", "Nilai kontrak resmi (Rp)", {
+            inputMode: "decimal",
+            hint: "Sesuai dokumen addendum. Kosongkan bila belum ditetapkan.",
+          })
+        : null}
+      {files === undefined && kind !== "cco" && values.approvalDoc !== undefined
         ? field("approvalDoc", "Dokumen pengesahan (simulasi)", {
             hint: "Nomor atau nama dokumen pengesahan yang sudah ditandatangani.",
           })
@@ -117,6 +131,7 @@ export function DocFields({
         <textarea
           id={reasonId}
           rows={3}
+          maxLength={500}
           value={values.reason}
           disabled={readOnly}
           aria-invalid={errors.reason ? true : undefined}
@@ -124,6 +139,7 @@ export function DocFields({
           className="w-full rounded-md border border-input bg-card px-2.5 py-2 text-base disabled:bg-muted disabled:text-muted-foreground md:text-sm"
         />
       </div>
+      {files ? <div className="sm:col-span-2">{files}</div> : null}
     </div>
   );
 }
@@ -142,15 +158,16 @@ export function validateDocValues(
 }
 
 export function ChangeForm({
-  project,
+  actions,
   onCancel,
   onCreated,
 }: {
-  project: RabProject;
+  actions: ChangeActions;
   onCancel: () => void;
   onCreated: (id: string) => void;
 }) {
-  const eff = useEffectiveContract(project, project.rows);
+  const { effective: eff } = useChangeSource();
+  const [busy, setBusy] = useState(false);
   const [kind, setKind] = useState<ChangeKind | null>(null);
   const [values, setValues] = useState<DocValues>({
     number: "",
@@ -168,13 +185,12 @@ export function ChangeForm({
     [eff],
   );
   const cal = useMemo(() => {
-    const input = eff.calendar ?? calendarInput(project.slug);
-    const r = input ? buildCalendar(input) : null;
+    const r = eff.calendar ? buildCalendar(eff.calendar) : null;
     return r?.ok ? r.calendar : null;
-  }, [eff.calendar, project.slug]);
+  }, [eff.calendar]);
   const uid = useId();
 
-  const submit = () => {
+  const submit = async () => {
     setTouched(true);
     if (!kind) {
       setError("Pilih jenis perubahan.");
@@ -184,10 +200,11 @@ export function ChangeForm({
       setError("Periksa isian yang ditandai.");
       return;
     }
+    setBusy(true);
     try {
-      const c = createDraft(project.slug, { kind, ...values });
-      onCreated(c.id);
+      onCreated(await actions.create({ kind, ...values }));
     } catch (e) {
+      setBusy(false);
       setError(
         e instanceof ChangeError ? e.message : "Draf belum dibuat. Coba lagi.",
       );
@@ -264,6 +281,11 @@ export function ChangeForm({
         values={values}
         kind={kind ?? "cco"}
         errors={errors}
+        files={
+          <p className="text-[13px] text-muted-foreground">
+            Berkas pendukung dan pengesahan dilampirkan setelah draf dibuat.
+          </p>
+        }
         onChange={(p) => setValues((v) => ({ ...v, ...p }))}
       />
 
@@ -276,7 +298,9 @@ export function ChangeForm({
         <Button variant="outline" onClick={onCancel}>
           Batal
         </Button>
-        <Button onClick={submit}>Buat draf</Button>
+        <Button disabled={busy} onClick={() => void submit()}>
+          {busy ? "Membuat…" : "Buat draf"}
+        </Button>
       </div>
     </section>
   );

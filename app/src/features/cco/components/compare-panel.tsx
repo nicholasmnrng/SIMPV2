@@ -14,7 +14,7 @@ import {
   summarize,
 } from "@/features/schedule/engine";
 import { cn } from "@/lib/utils";
-import { officialRealization } from "../data";
+import { calendarOf, scheduleEntriesOf } from "../derive";
 import {
   type ActivationCheck,
   type ChangeEvaluation,
@@ -31,7 +31,7 @@ import {
   signedRupiah,
   volumeText,
 } from "../format";
-import { calendarOf, scheduleEntriesOf } from "../store";
+import { useChangeSource } from "../source";
 import type { ContractChange } from "../types";
 
 function useTargets(change: ContractChange, ev: ChangeEvaluation) {
@@ -91,7 +91,7 @@ export function ComparePanel({
   checks: ActivationCheck[];
 }) {
   const t = useTargets(change, ev);
-  const real = officialRealization(change.slug);
+  const { realization: real, simulated } = useChangeSource();
   const changed = ev.displayRows
     .map((r) => ev.lines.get(r.id))
     .filter((l) => l != null && l.changed);
@@ -263,8 +263,8 @@ export function ComparePanel({
                       </span>
                     </td>
                     <td className="tabular px-2 py-1.5 text-right whitespace-nowrap">
-                      {formatPercent(l.progressBase)}% →{" "}
-                      {formatPercent(l.progressNew)}%
+                      {l.isNew ? DASH : `${formatPercent(l.progressBase)}%`} →{" "}
+                      {l.removed ? DASH : `${formatPercent(l.progressNew)}%`}
                     </td>
                   </tr>
                 ) : null,
@@ -278,7 +278,9 @@ export function ComparePanel({
         aria-label="Syarat aktivasi"
         className="rounded-lg border bg-card px-3 py-2"
       >
-        <h3 className="text-sm font-semibold">Syarat aktivasi (simulasi)</h3>
+        <h3 className="text-sm font-semibold">
+          Syarat aktivasi{simulated ? " (simulasi)" : ""}
+        </h3>
         <ul className="mt-1 flex flex-col gap-1 text-[13px]">
           {checks.map((c) => (
             <li
@@ -314,7 +316,8 @@ export function ComparePanel({
         </ul>
         <p className="mt-2 text-[12px] text-muted-foreground">
           Kewenangan aktivator dan aturan berlaku surut mengikuti keputusan K4
-          (masih usulan). Aktivasi pada prototipe hanya simulasi lokal.
+          (masih usulan).
+          {simulated ? " Aktivasi pada prototipe hanya simulasi lokal." : ""}
         </p>
       </section>
     </div>

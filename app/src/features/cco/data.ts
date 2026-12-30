@@ -3,6 +3,7 @@
  * dari kontrak aktif. Realisasi dibangkitkan dari data yang sama dengan
  * dashboard (hasil ukur mingguan yang sudah disahkan), tidak ditulis manual.
  */
+import type { OfficialBasis } from "@/features/measurement/progress";
 import { simulatedVolume } from "@/features/dashboard/build-dashboard";
 import { weekRange } from "@/features/progress/calc";
 import { findContractProject } from "@/features/projects/contract-fixtures";
@@ -22,6 +23,12 @@ export interface OfficialRealization {
   closedThrough: string | null;
   /** Volume resmi kumulatif per ID item (skala VOLUME_DP). */
   volumes: Map<string, bigint>;
+  /** Volume tercatat termasuk harian sesudah minggu resmi terakhir. */
+  recorded?: Map<string, bigint>;
+  /** Volume resmi per minggu yang sudah disahkan. */
+  weeks?: Map<number, ReadonlyMap<string, bigint>>;
+  /** Dasar progres mingguan resmi; null = belum ada, undefined = gagal dimuat. */
+  basis?: OfficialBasis | null;
 }
 
 const NONE: OfficialRealization = {

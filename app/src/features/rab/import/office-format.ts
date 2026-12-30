@@ -36,11 +36,11 @@ export const MAX_IMPORT_ROWS = 5000;
 /** Temuan yang dikirim ke pratinjau; sisanya dihitung saja. */
 export const MAX_LISTED_ISSUES = 200;
 const HEADER_SCAN_ROWS = 60;
-const HEADER_BLOCK = 3;
+export const HEADER_BLOCK = 3;
 
-type Issues = ImportIssue[];
+export type Issues = ImportIssue[];
 
-function cellsOf(sheet: XlsxSheet, row: number): Map<string, CellValue> {
+export function cellsOf(sheet: XlsxSheet, row: number): Map<string, CellValue> {
   return sheet.rows.get(row) ?? new Map();
 }
 
@@ -48,12 +48,12 @@ function rowNumbers(sheet: XlsxSheet): number[] {
   return [...sheet.rows.keys()].sort((a, b) => a - b);
 }
 
-function shown(v: CellValue | undefined): string {
+export function shown(v: CellValue | undefined): string {
   const t = cellText(v);
   return t === "" ? "(kosong)" : t;
 }
 
-interface HeaderInfo {
+export interface HeaderInfo {
   row: number;
   /** Kolom label header. */
   no: number;
@@ -69,7 +69,7 @@ interface HeaderInfo {
 }
 
 /** Cari baris header (NO + URAIAN) dan kolom berlabel di blok header. */
-function findHeader(sheet: XlsxSheet): HeaderInfo | null {
+export function findHeader(sheet: XlsxSheet): HeaderInfo | null {
   for (const r of rowNumbers(sheet)) {
     if (r > HEADER_SCAN_ROWS) break;
     const cells = cellsOf(sheet, r);
@@ -118,7 +118,7 @@ function findHeader(sheet: XlsxSheet): HeaderInfo | null {
 }
 
 /** Kolom data dalam rentang [from, to) yang paling banyak terisi sesuai jenisnya. */
-function dataColumn(
+export function dataColumn(
   sheet: XlsxSheet,
   from: number,
   to: number,
@@ -143,12 +143,12 @@ function dataColumn(
   return best;
 }
 
-function nextLabelled(h: HeaderInfo, col: number): number {
+export function nextLabelled(h: HeaderInfo, col: number): number {
   return Math.min(...h.labelled.filter((c) => c > col), col + 8);
 }
 
 /** Baris setelah header sampai baris penutup (JUMLAH) atau akhir sheet. */
-function bodyRows(
+export function bodyRows(
   sheet: XlsxSheet,
   h: HeaderInfo,
   stopCols: readonly number[],
@@ -176,7 +176,7 @@ interface ParsedLine {
   values: string[];
 }
 
-function lines(
+export function lines(
   sheet: XlsxSheet,
   rows: readonly number[],
   codeCol: number,
@@ -209,7 +209,7 @@ function lines(
 }
 
 /** Susun hierarki dari kode (Romawi → huruf → angka). */
-function buildTree(
+export function buildTree(
   sheetName: string,
   items: readonly ParsedLine[],
   codeColName: string,
@@ -501,7 +501,7 @@ export function parseRabSheet(
   };
 }
 
-function range(from: number, to: number): number[] {
+export function range(from: number, to: number): number[] {
   const out: number[] = [];
   for (let c = from; c < to; c++) out.push(c);
   return out;

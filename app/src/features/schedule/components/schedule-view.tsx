@@ -21,7 +21,7 @@ export async function ScheduleView({ code }: { code: string }) {
   const realization = await loadProjectRealization(d);
   const frozen = plan.status === "acuan";
   const note = frozen
-    ? "Jadwal awal sudah menjadi acuan tetap sejak aktivasi. Perubahan melalui revisi jadwal atau CCO & Addendum."
+    ? `${plan.label} sudah menjadi acuan tetap sejak aktivasi. Perubahan melalui revisi jadwal atau CCO & Addendum.`
     : lockedNote(d);
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
@@ -59,6 +59,7 @@ export async function ScheduleView({ code }: { code: string }) {
         name={d.project.name}
         canEdit={d.canEdit && !frozen}
         frozen={frozen}
+        planLabel={plan.label}
         lockedNote={note}
         versionLabel={`${d.version.label} • v${d.version.versionNo}`}
         startDate={d.identity.startDate}
@@ -75,7 +76,8 @@ export async function ScheduleView({ code }: { code: string }) {
         }}
         rows={d.rows}
         entries={state.data.entries}
-        realization={realization}
+        realization={realization?.weeks ?? null}
+        realizationNote={realization?.note ?? null}
         basis={plan.basis}
         blockers={identityActivationIssues(d.identity)}
       />

@@ -42,7 +42,8 @@ const noEditActions = async (page: Page) => {
     "Catat sebagai usulan",
     "Catat pengesahan",
     "Catat addendum dari usulan",
-    "Aktifkan (simulasi)",
+    "Aktifkan versi baru",
+    "Simpan draf",
     "Batalkan draf",
     "Tambah pekerjaan",
   ])

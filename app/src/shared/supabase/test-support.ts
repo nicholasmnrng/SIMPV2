@@ -387,6 +387,7 @@ export async function removeProjectFiles(
   const sources = [
     ["laporan-foto", "daily_photos"],
     ["bukti-ukur", "measurement_evidence"],
+    ["dokumen-kontrak", "contract_change_files"],
   ] as const;
   for (const [bucket, table] of sources) {
     const { data } = await db

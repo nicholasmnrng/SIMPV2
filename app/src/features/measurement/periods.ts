@@ -57,3 +57,9 @@ export function datesBetween(start: string, end: string): string[] {
   for (let d = start; d <= end; d = addDaysIso(d, 1)) out.push(d);
   return out;
 }
+
+/** Hari Minggu yang menutup minggu laporan (Senin–Minggu) sebuah tanggal. */
+export function sundayOf(iso: string): string {
+  const day = dayNumber(iso);
+  return day === null ? iso : addDaysIso(iso, 6 - weekdayOf(day));
+}

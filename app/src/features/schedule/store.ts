@@ -63,27 +63,6 @@ function subscribe(fn: () => void) {
 export class ScheduleSaveError extends Error {}
 
 /**
- * Versi jadwal milik draf perubahan kontrak (CCO & Addendum) memakai kunci
- * versi berawalan "chg:". Kunci ini terpisah dari jadwal kontrak aktif; boleh
- * ditulis hanya bila penjaga dari modul CCO menyatakan drafnya masih terbuka.
- */
-export const REVISION_PREFIX = "chg:";
-let revisionGuard: (slug: string, version: string) => boolean = () => false;
-export function setRevisionGuard(
-  fn: (slug: string, version: string) => boolean,
-): void {
-  revisionGuard = fn;
-}
-
-/** Isian jadwal tersimpan (bukan hook); null bila belum pernah disimpan. */
-export function readScheduleEntries(
-  slug: string,
-  version: string,
-): ScheduleEntries | null {
-  return snapshot()[scheduleStateKey(slug, version)]?.entries ?? null;
-}
-
-/**
  * Simpan draf jadwal. Ditolak untuk kontrak aktif dan untuk data tidak sah
  * (isian mentah, distribusi berlebih, di luar periode). Draf belum lengkap boleh.
  */
@@ -95,12 +74,7 @@ export function saveScheduleDraft(
   errorCount: number,
 ): string {
   const project = findRabProject(slug);
-  const revision = version.startsWith(REVISION_PREFIX);
-  if (revision && !revisionGuard(slug, version))
-    throw new ScheduleSaveError(
-      "Versi jadwal ini sudah tercatat dan hanya dapat dibaca.",
-    );
-  if (!project || (!revision && project.contract.status !== "draf"))
+  if (!project || project.contract.status !== "draf")
     throw new ScheduleSaveError(
       "Jadwal kontrak aktif terkunci. Perubahan melalui revisi jadwal atau CCO & Addendum.",
     );

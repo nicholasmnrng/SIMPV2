@@ -128,6 +128,8 @@ export interface SchedulePersistence {
   referenceDate: string;
   /** Realisasi resmi kumulatif per minggu; null = belum ada pengesahan. */
   realization: (number | null)[] | null;
+  /** Dasar kontrak realisasi bila berbeda dari progres mingguan (U08). */
+  realizationNote: string | null;
   initialNotice?: string;
   /**
    * Syarat aktivasi di luar jadwal yang belum terpenuhi (mis. identitas
@@ -1022,6 +1024,16 @@ function ScheduleEditor({
           {summaryToggle}
         </div>
       </section>
+
+      {persistence?.realizationNote ? (
+        <p
+          role="note"
+          aria-label="Dasar realisasi"
+          className="text-[13px] text-muted-foreground"
+        >
+          {persistence.realizationNote}
+        </p>
+      ) : null}
 
       {sync && (sync.pending || sync.removed.length > 0) ? (
         <div

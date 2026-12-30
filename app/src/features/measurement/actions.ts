@@ -6,6 +6,7 @@ import {
   isStaleWrite,
   messageForDbError,
 } from "@/features/team/db-errors";
+import { documentType, MAX_DOCUMENT_BYTES } from "@/shared/file-type";
 import { isUuid } from "@/shared/form-state";
 import type { Json } from "@/shared/supabase/database.types";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
@@ -19,7 +20,6 @@ import { EVIDENCE_BUCKET } from "./measurement";
 
 const UNCONFIGURED = "Layanan belum dikonfigurasi.";
 const RELOAD = "Muat ulang halaman.";
-const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024;
 
 export type MeasurementResult =
   | { status: "ok"; approvalId: string; draftVersion: number }
@@ -100,16 +100,6 @@ export async function approveMeasurement(input: {
   return { status: "ok", ...input };
 }
 
-/** Jenis berkas dari isinya, bukan dari nama. */
-function evidenceType(b: Uint8Array): { ext: string; mime: string } | null {
-  const starts = (...sig: number[]) => sig.every((n, i) => b[i] === n);
-  if (starts(0x25, 0x50, 0x44, 0x46))
-    return { ext: "pdf", mime: "application/pdf" };
-  if (starts(0xff, 0xd8, 0xff)) return { ext: "jpg", mime: "image/jpeg" };
-  if (starts(0x89, 0x50, 0x4e, 0x47)) return { ext: "png", mime: "image/png" };
-  return null;
-}
-
 /** MG-02: bukti ukur opsional. ID berkas dari klien, unggah ulang = satu berkas. */
 export async function uploadEvidence(
   data: FormData,
@@ -125,11 +115,11 @@ export async function uploadEvidence(
   if (
     !(file instanceof File) ||
     file.size === 0 ||
-    file.size > MAX_EVIDENCE_BYTES
+    file.size > MAX_DOCUMENT_BYTES
   )
     return plain("Berkas kosong atau lebih dari 10 MB.");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const type = evidenceType(bytes);
+  const type = documentType(bytes);
   if (!type) return plain("Gunakan berkas PDF, JPEG atau PNG.");
   const supabase = await createSupabaseServerClient();
   if (!supabase) return plain(UNCONFIGURED);

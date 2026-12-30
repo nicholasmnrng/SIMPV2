@@ -507,7 +507,8 @@ export async function ReportDayView({
             ) : null}
           </div>
           <p className="text-sm text-muted-foreground">
-            {formatDateWeekday(report.date)} • {project.name}
+            {formatDateWeekday(report.date)} • {project.name} •{" "}
+            {d.contract.version.label} (versi {d.contract.version.versionNo})
           </p>
         </div>
         <StatusBanner d={d} version={version} />

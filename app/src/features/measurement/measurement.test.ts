@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RabRow } from "@/features/rab/types";
+import { versionOn, versionsWithin } from "@/features/rab/versions";
 import { buildCalendar } from "@/features/schedule/calendar";
+import { roomFor } from "./contract-basis";
 import {
   checkRow,
   type EntryRow,
@@ -16,8 +18,14 @@ import {
   contractMonthOf,
   isRequiredDay,
   monthsOfWeek,
+  sundayOf,
 } from "./periods";
-import { addVolumes, officialByWeek, projectPercent } from "./progress";
+import {
+  addVolumes,
+  basisNote,
+  officialByWeek,
+  projectPercent,
+} from "./progress";
 
 const v = (n: number) => BigInt(Math.round(n * 1e6));
 const item = (patch: Partial<MeasuredItem> = {}): MeasuredItem => ({
@@ -27,15 +35,17 @@ const item = (patch: Partial<MeasuredItem> = {}): MeasuredItem => ({
   unit: "m",
   contract: v(1000),
   previous: 0n,
-  others: 0n,
+  room: v(1000),
   daily: v(400),
   dailyByMonth: {},
+  byVersion: {},
   ...patch,
 });
 const row = (patch: Partial<EntryRow> = {}): EntryRow => ({
   measured: "390",
   reason: "Ukur bersama",
   allocations: {},
+  parts: {},
   ...patch,
 });
 
@@ -87,6 +97,7 @@ describe("isian hasil ukur", () => {
       measured: v(390),
       reason: "Ukur bersama",
       allocations: {},
+      parts: {},
     };
     expect(initialRow(v(395), stored, true).measured).toBe("390");
     // Revisi atas versi yang disahkan dimulai lagi dari rekap harian baru.
@@ -115,7 +126,7 @@ describe("isian hasil ukur", () => {
   it("angka negatif dan teks tidak sah; kumulatif dibatasi kontrak", () => {
     for (const measured of ["-5", "abc", "1,1234567"])
       expect(checkRow(item(), row({ measured }), [1]).invalid).toBe(true);
-    const nearly = item({ previous: v(600), others: v(600) });
+    const nearly = item({ previous: v(600), room: v(400) });
     expect(
       checkRow(nearly, row({ measured: "400" }), [1]).errors.measured,
     ).toBeUndefined();
@@ -153,9 +164,103 @@ describe("isian hasil ukur", () => {
           { month: 1, volume: "250.000000" },
           { month: 2, volume: "140.000000" },
         ],
+        parts: [],
       },
     ]);
     expect(volumeText(v(1250.5))).toBe("1.250,5");
+  });
+});
+
+describe("minggu peralihan kontrak (CC-08)", () => {
+  const contracts = [
+    { id: "lama", label: "Kontrak awal" },
+    { id: "baru", label: "Addendum 1" },
+  ];
+  const both = item({
+    contract: v(1200),
+    previous: v(900),
+    room: v(300),
+    byVersion: {
+      lama: { contract: v(1000), daily: v(100) },
+      baru: { contract: v(1200), daily: v(300) },
+    },
+  });
+  const check = (parts: Record<string, string>, of = both) =>
+    checkRow(of, row({ measured: "250", parts }), [1], contracts).errors;
+
+  it("kedua bagian wajib eksplisit dan tepat; nol boleh", () => {
+    expect(check({ lama: "100", baru: "150" })).toEqual({});
+    expect(check({ lama: "0", baru: "250" })).toEqual({});
+    expect(check({ baru: "250" }).part).toBeDefined();
+    expect(check({ lama: "100", baru: "100" }).part).toContain("250 m");
+    expect(check({ lama: "-1", baru: "251" }).part).toBeDefined();
+  });
+  it("bagian lama dibatasi volume kontrak lama; jumlah dibatasi yang baru", () => {
+    expect(check({ lama: "150", baru: "100" }).part).toBe(
+      "Melebihi volume Kontrak awal.",
+    );
+    expect(
+      check({ lama: "0", baru: "250" }, { ...both, room: v(249) }).measured,
+    ).toContain("melebihi sisa 249 m");
+  });
+  it("pekerjaan yang hilang dari kontrak penutup belum terpetakan", () => {
+    const gone = { ...both, byVersion: { lama: both.byVersion.lama! } };
+    expect(check({}, gone).measured).toContain("tidak ada di Addendum 1");
+  });
+  it("pekerjaan baru: seluruh hasil ukur otomatis milik kontrak baru", () => {
+    const added = item({
+      byVersion: { baru: { contract: v(500), daily: 0n } },
+    });
+    expect(check({}, added)).toEqual({});
+    const parts = (of: MeasuredItem, r: EntryRow) =>
+      toPayload([of], { pipa: r }, [1], contracts)[0]?.parts;
+    expect(parts(added, row())).toEqual([
+      { version: "baru", volume: "390.000000" },
+    ]);
+    expect(parts(both, row({ parts: { lama: "0", baru: "390" } }))).toEqual([
+      { version: "lama", volume: "0.000000" },
+      { version: "baru", volume: "390.000000" },
+    ]);
+  });
+  it("sisa volume memakai dasar kontrak tiap minggu yang sudah disahkan", () => {
+    const week = (n: number, done: number, contract: number) => ({
+      week: n,
+      volumes: new Map([["pipa", v(done)]]),
+      contract: new Map([["pipa", v(contract)]]),
+    });
+    const approved = [week(1, 400, 1000), week(2, 300, 1000), week(3, 0, 800)];
+    expect(roomFor("pipa", 1, v(1000), approved)).toBe(v(500));
+    expect(roomFor("pipa", 4, v(1200), approved)).toBe(v(500));
+    expect(roomFor("pipa", 4, v(600), approved)).toBe(v(-100));
+    expect(roomFor("lain", 1, 0n, approved)).toBe(0n);
+  });
+  it("versi menurut tanggal, termasuk peralihan di tengah minggu", () => {
+    const list = [
+      {
+        id: "a",
+        versionNo: 1,
+        label: "",
+        changeId: null,
+        effectiveDate: "2026-07-16",
+      },
+      {
+        id: "b",
+        versionNo: 2,
+        label: "",
+        changeId: "x",
+        effectiveDate: "2026-09-02",
+      },
+    ];
+    const ids = (from: string, to: string) =>
+      versionsWithin(list, from, to).map((x) => x.id);
+    expect(versionOn(list, "2026-07-01")?.id).toBe("a");
+    expect(versionOn(list, "2026-09-01")?.id).toBe("a");
+    expect(versionOn(list, "2026-09-02")?.id).toBe("b");
+    expect(ids("2026-08-24", "2026-08-30")).toEqual(["a"]);
+    expect(ids("2026-08-31", "2026-09-06")).toEqual(["a", "b"]);
+    expect(ids("2026-09-02", "2026-09-06")).toEqual(["b"]);
+    expect(sundayOf("2026-08-31")).toBe("2026-09-06");
+    expect(sundayOf("2026-09-06")).toBe("2026-09-06");
   });
 });
 
@@ -179,6 +284,24 @@ describe("progres resmi dan sementara", () => {
       projectPercent(rows, w, addVolumes(official, new Map([["pipa", v(30)]]))),
     ).toBe(42);
     expect(projectPercent(rows, 0n, official)).toBeNull();
+  });
+  it("U08: jadwal menjelaskan dasar bila kontraknya berbeda dari progres resmi", () => {
+    const v1 = "Kontrak awal (versi 1)";
+    const v2 = "Addendum 1 (versi 2)";
+    const at = (label: string, percent: number, ...weeks: string[]) => ({
+      label,
+      percent,
+      weeks: new Map(weeks.map((w, i) => [i + 1, w])),
+    });
+    // Versi sama: angka sama, tidak perlu penjelasan.
+    expect(basisNote(v1, [25, 50, null], at(v1, 50, v1, v1))).toBeNull();
+    const differs = basisNote(v2, [20.83, 41.67, null], at(v1, 50, v1, v1));
+    expect(differs).toContain(`dihitung dengan ${v2}: 41,67%`);
+    expect(differs).toContain(`resmi memakai ${v1}: 50,00%`);
+    expect(basisNote(v2, [20, 40, 75], at(v2, 75, v1, v1, v2))).toContain(
+      "Minggu 1, 2 disahkan dengan kontrak sebelumnya",
+    );
+    expect(basisNote(v2, null, null)).toBeNull();
   });
   it("PG-04: kumulatif berhenti di pengesahan terakhir yang berurutan", () => {
     const weeks = new Map([

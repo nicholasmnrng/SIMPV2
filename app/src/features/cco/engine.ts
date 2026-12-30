@@ -20,6 +20,7 @@ import {
   VOLUME_DP,
 } from "@/features/rab/decimal";
 import type { RabContract, RabRow } from "@/features/rab/types";
+import { addDaysIso } from "@/features/schedule/calendar";
 import type {
   ChangeKind,
   ChangePhase,
@@ -163,6 +164,8 @@ export interface EvaluateInput {
   edits: Readonly<Record<string, ItemEdit>>;
   added: readonly RabRow[];
   realized: ReadonlyMap<string, bigint>;
+  /** Volume tercatat (resmi dan harian); menahan penghapusan pekerjaan. */
+  recorded?: ReadonlyMap<string, bigint>;
   durationBase: number;
   durationText: string;
 }
@@ -250,10 +253,11 @@ export function evaluateChange(input: EvaluateInput): ChangeEvaluation {
     const priceNew = price.ok ? price.v : null;
     const rz = realized.get(r.id) ?? 0n;
     let conflict: ChangeLine["conflict"] = null;
-    if (removed && rz > 0n)
+    const done = input.recorded?.get(r.id) ?? rz;
+    if (removed && done > 0n)
       conflict = {
-        excess: rz,
-        message: `Sudah terealisasi ${formatVolume(rz)} ${r.unit}; pekerjaan tidak dapat dihapus`,
+        excess: done,
+        message: `Sudah terealisasi ${formatVolume(done)} ${r.unit}; pekerjaan tidak dapat dihapus`,
       };
     else if (volFinal != null && volFinal < rz)
       conflict = {
@@ -552,6 +556,15 @@ export function activationChecks(
   const sameDate = ctx.effectiveDates.find(
     (d) => d.date === change.effectiveDate,
   );
+  const later = ctx.effectiveDates.find((d) => d.date > change.effectiveDate);
+  const end =
+    ev.durationNew == null
+      ? null
+      : addDaysIso(change.base.start, ev.durationNew - 1);
+  const outside =
+    change.effectiveDate !== "" &&
+    (change.effectiveDate <= change.base.start ||
+      (end != null && change.effectiveDate > end));
   const retro =
     ctx.closedThrough != null &&
     change.effectiveDate !== "" &&
@@ -568,7 +581,7 @@ export function activationChecks(
     },
     {
       id: "dokumen",
-      label: "Dokumen pengesahan tersedia (simulasi)",
+      label: "Dokumen pengesahan tersedia",
       ok: change.status === "disahkan" && change.approvalDoc.trim() !== "",
       detail:
         change.status === "disahkan"
@@ -613,11 +626,15 @@ export function activationChecks(
     },
     {
       id: "tanggal",
-      label: "Tidak ada dua versi berlaku pada tanggal yang sama",
-      ok: !sameDate && change.effectiveDate !== "",
+      label: "Tanggal berlaku sesudah versi lain dan dalam masa pelaksanaan",
+      ok: !sameDate && !later && !outside && change.effectiveDate !== "",
       detail: sameDate
         ? `${sameDate.label} sudah berlaku mulai tanggal yang sama.`
-        : undefined,
+        : change.effectiveDate !== "" && later
+          ? `${later.label} berlaku mulai ${later.date}, sesudah tanggal berlaku dokumen ini.`
+          : outside
+            ? `Masa pelaksanaan ${change.base.start} sampai ${end ?? "belum ditetapkan"}.`
+            : undefined,
     },
     {
       id: "dasar",

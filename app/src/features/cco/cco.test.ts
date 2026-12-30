@@ -16,6 +16,7 @@ import {
   parseInput,
   versionTimeline,
 } from "./engine";
+import { editsFromDb, targetsFromDb, toChangeData } from "./payload";
 import { seedChanges } from "./seed";
 import { activationState, effectiveContract, evaluate, TODAY } from "./store";
 import type { ContractChange, ItemEdit } from "./types";
@@ -306,5 +307,78 @@ describe("Keberlakuan versi dan aktivasi", () => {
       ok(add1, { ...base, baseAtEffective: "Addendum 9 • v9" }).dasar,
     ).toBe(false);
     expect(ok(add1).tanggal && ok(add1).surut && ok(add1).dasar).toBe(true);
+  });
+});
+
+describe("isian dokumen perubahan untuk database (T09)", () => {
+  const draft = seedChanges(U).find((c) => c.id === `${U}:add-01`)!;
+
+  it("angka id-ID menjadi teks desimal bertitik dan kembali sama", () => {
+    const edits = {
+      a: { ...EMPTY_EDIT, add: "1.250,5", price: "168.000,25" },
+      b: { ...EMPTY_EDIT, removed: true },
+      c: { ...EMPTY_EDIT },
+    };
+    const r = toChangeData({ ...draft, edits, officialValue: "1.000" });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.data.edits).toEqual({
+      a: { add: "1250.5", price: "168000.25" },
+      b: { removed: true },
+    });
+    expect(r.data).toMatchObject({ duration_days: 98, official_value: "1000" });
+    // Isian kosong (c) tidak disimpan.
+    expect(editsFromDb(r.data.edits)).toEqual({ a: edits.a, b: edits.b });
+  });
+  it("angka atau durasi tidak sah menahan penyimpanan", () => {
+    const wrong = (patch: Partial<ContractChange>) =>
+      toChangeData({ ...draft, ...patch }).ok;
+    for (const add of ["-5", "abc", "1,1234567"])
+      expect(wrong({ edits: { a: { ...EMPTY_EDIT, add } } })).toBe(false);
+    expect(wrong({ durationDays: "1,5" })).toBe(false);
+    expect(wrong({ durationDays: "0" })).toBe(false);
+    expect(wrong({ officialValue: "-1" })).toBe(false);
+    expect(wrong({ edits: {}, durationDays: "" })).toBe(true);
+  });
+  it("jadwal kosong = salinan dasar; persen tetap presisi", () => {
+    expect(targetsFromDb(null)).toBeUndefined();
+    const seed = targetsFromDb({
+      a: { "3": "33.3333333333", "4": "66.6666666667" },
+    });
+    const r = toChangeData({ ...draft, scheduleSeed: seed });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.data.targets).toEqual({
+      a: { "3": "33.3333333333", "4": "66.6666666667" },
+    });
+  });
+});
+
+describe("syarat tanggal dan penghapusan dengan data tercatat", () => {
+  const change = seedChanges(U).find((c) => c.id === `${U}:add-01`)!;
+  const check = (effectiveDate: string, dates: string[] = []) => {
+    const c = { ...change, effectiveDate };
+    return activationChecks(c, evaluate(c), {
+      today: TODAY,
+      baseAtEffective: c.base.label,
+      effectiveDates: dates.map((date) => ({ label: "Versi lain", date })),
+      closedThrough: null,
+      schedule: null,
+    }).find((x) => x.id === "tanggal")?.ok;
+  };
+  it("harus sesudah versi lain dan di dalam masa pelaksanaan", () => {
+    expect(check("2027-01-04", ["2026-11-30"])).toBe(true);
+    expect(check("2027-01-04", ["2027-01-04"])).toBe(false);
+    expect(check("2027-01-04", ["2027-02-01"])).toBe(false);
+    expect(check(change.base.start)).toBe(false);
+    expect(check("2030-01-01")).toBe(false);
+  });
+  it("volume harian sesudah minggu resmi menahan penghapusan", () => {
+    const removed = { [id("C.2")]: { removed: true } };
+    const none = { realized: new Map<string, bigint>() };
+    expect(run(removed, none).conflicts).toHaveLength(0);
+    const ev = run(removed, {
+      ...none,
+      recorded: new Map([[id("C.2"), vol("3")]]),
+    });
+    expect(ev.conflicts[0]?.conflict?.excess).toBe(vol("3"));
   });
 });

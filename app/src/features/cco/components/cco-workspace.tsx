@@ -15,7 +15,6 @@ import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { computeRab } from "@/features/rab/calc";
 import type { RabProject, RabRow } from "@/features/rab/types";
 import { buildCalendar } from "@/features/schedule/calendar";
-import { calendarInput } from "@/features/schedule/data";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import {
@@ -32,13 +31,9 @@ import {
   rupiahTotal,
   signedRupiah,
 } from "../format";
-import {
-  evaluate,
-  timelineOf,
-  TODAY,
-  useChanges,
-  useEffectiveContract,
-} from "../store";
+import { evaluateWith } from "../derive";
+import { ChangeSourceProvider, useChangeSource } from "../source";
+import { useSimulatedSource } from "../store";
 import type { ChangePhase, ContractChange } from "../types";
 import { ChangeEditor } from "./change-editor";
 import { ChangeForm } from "./change-form";
@@ -71,7 +66,8 @@ export function PhaseBadge({
   change: ContractChange;
   all: readonly ContractChange[];
 }) {
-  const phase = changePhase(change, all, TODAY);
+  const { today } = useChangeSource();
+  const phase = changePhase(change, all, today);
   return (
     <StatusBadge tone={PHASE_TONE[phase]} icon={PHASE_ICON[phase]}>
       {phase === "terjadwal"
@@ -91,21 +87,28 @@ export function ConflictBadge({ count }: { count: number }) {
 }
 
 /**
- * readOnly: contoh CCO hanya baca (T01). Daftar, isi perubahan, jadwal dan
- * perbandingan dapat dibuka; pembuatan, pencatatan dan aktivasi tidak tersedia
- * (dikerjakan pada T09 dengan database).
+ * Contoh CCO hanya baca (T01). Daftar, isi perubahan, jadwal dan perbandingan
+ * dapat dibuka; pembuatan sampai aktivasi hanya pada proyek di database (T09).
  */
-export function CcoWorkspace({
+export function SimulatedCcoWorkspace({
   project,
   rows,
   onOpenRab,
-  readOnly = false,
 }: {
   project: RabProject;
   rows: RabRow[];
   onOpenRab: () => void;
-  readOnly?: boolean;
 }) {
+  return (
+    <ChangeSourceProvider value={useSimulatedSource(project, rows)}>
+      <CcoWorkspace onOpenRab={onOpenRab} />
+    </ChangeSourceProvider>
+  );
+}
+
+/** CCO & Addendum di atas ChangeSource terpasang. */
+export function CcoWorkspace({ onOpenRab }: { onOpenRab: () => void }) {
+  const { project, actions } = useChangeSource();
   const [view, setView] = useState<View>({ name: "daftar" });
   if (project.contract.status === "draf")
     return (
@@ -124,10 +127,10 @@ export function CcoWorkspace({
         </Button>
       </section>
     );
-  if (view.name === "baru" && !readOnly)
+  if (view.name === "baru" && actions)
     return (
       <ChangeForm
-        project={project}
+        actions={actions}
         onCancel={() => setView({ name: "daftar" })}
         onCreated={(id) => setView({ name: "perubahan", id })}
       />
@@ -136,18 +139,13 @@ export function CcoWorkspace({
     return (
       <ChangeEditor
         key={view.id}
-        project={project}
         id={view.id}
-        readOnly={readOnly}
         onBack={() => setView({ name: "daftar" })}
         onOpen={(id) => setView({ name: "perubahan", id })}
       />
     );
   return (
     <ChangeOverview
-      project={project}
-      rows={rows}
-      readOnly={readOnly}
       onCreate={() => setView({ name: "baru" })}
       onOpen={(id) => setView({ name: "perubahan", id })}
     />
@@ -155,40 +153,38 @@ export function CcoWorkspace({
 }
 
 function ChangeOverview({
-  project,
-  rows,
-  readOnly,
   onCreate,
   onOpen,
 }: {
-  project: RabProject;
-  rows: RabRow[];
-  readOnly: boolean;
   onCreate: () => void;
   onOpen: (id: string) => void;
 }) {
-  const changes = useChanges(project.slug);
-  const eff = useEffectiveContract(project, rows);
+  const {
+    project,
+    changes,
+    effective: eff,
+    realization,
+    timeline,
+    today,
+    simulated,
+    actions,
+  } = useChangeSource();
+  const readOnly = !actions;
   const desktop = useMediaQuery("(min-width: 1024px)");
   const evals = useMemo(
-    () => new Map(changes.map((c) => [c.id, evaluate(c)])),
-    [changes],
-  );
-  const timeline = useMemo(
-    () => timelineOf(project, changes),
-    [project, changes],
+    () => new Map(changes.map((c) => [c.id, evaluateWith(c, realization)])),
+    [changes, realization],
   );
   const totals = useMemo(
     () => computeRab(eff.rows, eff.project.contract),
     [eff],
   );
   const cal = useMemo(() => {
-    const input = eff.calendar ?? calendarInput(project.slug);
-    const r = input ? buildCalendar(input) : null;
+    const r = eff.calendar ? buildCalendar(eff.calendar) : null;
     return r?.ok ? r.calendar : null;
-  }, [eff.calendar, project.slug]);
+  }, [eff.calendar]);
   const applied = changes.filter(
-    (c) => c.activatedAt && c.effectiveDate <= TODAY,
+    (c) => c.activatedAt && c.effectiveDate <= today,
   ).length;
   const scheduled = timeline.filter((v) => v.phase === "terjadwal");
   const current = [...timeline].reverse().find((v) => v.phase === "berlaku");
@@ -259,7 +255,7 @@ function ChangeOverview({
           </span>
           {readOnly ? (
             <span className="ml-auto text-[13px] text-muted-foreground">
-              Contoh hanya baca
+              {simulated ? "Contoh hanya baca" : "Hanya baca"}
             </span>
           ) : (
             <Button className="ml-auto" onClick={onCreate}>

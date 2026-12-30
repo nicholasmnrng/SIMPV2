@@ -18,6 +18,7 @@ export interface DbScheduleProps {
   canEdit: boolean;
   /** Jadwal awal sudah menjadi acuan tetap (PR-06). */
   frozen: boolean;
+  planLabel: string;
   lockedNote: string;
   versionLabel: string;
   startDate: string;
@@ -34,6 +35,8 @@ export interface DbScheduleProps {
   entries: ScheduleEntries;
   /** Realisasi resmi kumulatif per minggu; null = belum ada pengesahan. */
   realization: (number | null)[] | null;
+  /** Dasar kontrak realisasi bila berbeda dari progres mingguan (U08). */
+  realizationNote: string | null;
   basis: unknown;
   /** Syarat aktivasi di luar jadwal (identitas kontrak PR-01). */
   blockers: string[];
@@ -120,12 +123,13 @@ export function DbScheduleWorkspace(props: DbScheduleProps) {
         saved,
         rabChanged: props.rabChanged,
         readOnlyLabel: props.frozen
-          ? "Jadwal awal • acuan tetap"
+          ? `${props.planLabel} • acuan tetap`
           : "Jadwal • hanya baca",
         readOnlyNote: props.lockedNote,
         blockers: props.blockers,
         referenceDate: props.today,
         realization: props.realization,
+        realizationNote: props.realizationNote,
         initialNotice: flash,
         toolbar: props.canEdit ? (
           <>

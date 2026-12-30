@@ -25,24 +25,8 @@ import {
   rupiahTotal,
   signedRupiah,
 } from "../format";
-import {
-  activate,
-  activationState,
-  addendumFromProposal,
-  addItem,
-  calendarOf,
-  ChangeError,
-  discardDraft,
-  evaluate,
-  initialScheduleOf,
-  recordApproval,
-  recordProposal,
-  removeAddedItem,
-  scheduleVersionOf,
-  setItemEdit,
-  updateDraft,
-  useChanges,
-} from "../store";
+import { activationStateOf, evaluateWith } from "../derive";
+import { ChangeError, useChangeSource } from "../source";
 import type { ContractChange, ItemEdit } from "../types";
 import { AddItemDialog } from "./add-item-dialog";
 import { ConflictBadge, PhaseBadge } from "./cco-workspace";
@@ -89,19 +73,15 @@ function hasContent(c: ContractChange): boolean {
 }
 
 export function ChangeEditor({
-  project,
   id,
-  readOnly = false,
   onBack,
   onOpen,
 }: {
-  project: RabProject;
   id: string;
-  readOnly?: boolean;
   onBack: () => void;
   onOpen: (id: string) => void;
 }) {
-  const changes = useChanges(project.slug);
+  const { changes } = useChangeSource();
   const change = changes.find((c) => c.id === id);
   if (!change)
     return (
@@ -115,37 +95,30 @@ export function ChangeEditor({
         </Button>
       </section>
     );
-  return (
-    <EditorBody
-      project={project}
-      change={change}
-      changes={changes}
-      readOnly={readOnly}
-      onBack={onBack}
-      onOpen={onOpen}
-    />
-  );
+  return <EditorBody change={change} onBack={onBack} onOpen={onOpen} />;
 }
 
 function EditorBody({
-  project,
   change,
-  changes,
-  readOnly,
   onBack,
   onOpen,
 }: {
-  project: RabProject;
   change: ContractChange;
-  changes: ContractChange[];
-  readOnly: boolean;
   onBack: () => void;
   onOpen: (id: string) => void;
 }) {
-  const slug = project.slug;
-  const editable = !readOnly && change.status === "draf" && !change.activatedAt;
+  const source = useChangeSource();
+  const { project, changes, realization, timeline, today, simulated, actions } =
+    source;
+  const editable =
+    actions !== null && change.status === "draf" && !change.activatedAt;
+  const dirty = actions?.isDirty(change.id) ?? false;
+  const [busy, setBusy] = useState(false);
   const desktop = useMediaQuery("(min-width: 768px)");
-  const ev = useMemo(() => evaluate(change), [change]);
+  const ev = useMemo(
+    () => evaluateWith(change, realization),
+    [change, realization],
+  );
   const [section, setSection] = useState<Section>(() =>
     defaultSection(change, editable),
   );
@@ -160,47 +133,80 @@ function EditorBody({
     text: string;
   } | null>(null);
   const [scheduleView, setScheduleView] = useState<"baru" | "dasar">("baru");
-  // Dihitung ulang tiap render: jadwal versi baru dibaca dari penyimpanan jadwal.
-  const checks = activationState(project, change, changes, ev);
+  const checks = useMemo(
+    () =>
+      activationStateOf(change, ev, {
+        timeline,
+        today,
+        closedThrough: realization.closedThrough,
+      }),
+    [change, ev, timeline, today, realization],
+  );
 
-  const run = (fn: () => void, ok?: string) => {
+  const run = async (fn: () => Promise<void>, ok?: string) => {
+    setBusy(true);
+    setNotice(null);
     try {
-      fn();
-      setNotice(ok ? { tone: "ok", text: ok } : null);
+      await fn();
+      if (ok) setNotice({ tone: "ok", text: ok });
     } catch (e) {
       setNotice({
         tone: "error",
         text:
-          e instanceof ChangeError ? e.message : "Belum tersimpan. Coba lagi.",
+          e instanceof ChangeError
+            ? e.message
+            : "Belum tersimpan. Periksa koneksi, lalu coba lagi.",
       });
+    } finally {
+      setBusy(false);
     }
   };
+  const discard = () => {
+    setConfirm(false);
+    void run(async () => {
+      await actions?.discard(change.id);
+      onBack();
+    });
+  };
+  const setItemEdit = (itemId: string, edit: ItemEdit | null) => {
+    const edits = { ...change.edits };
+    if (edit) edits[itemId] = edit;
+    else delete edits[itemId];
+    setNotice(null);
+    actions?.edit(change.id, { edits });
+  };
 
-  const actions: ItemActions = {
+  const itemActions: ItemActions = {
     editable,
     edits: change.edits,
-    onEdit: (itemId, patch) =>
-      run(() => {
-        const next: ItemEdit = {
+    onEdit: (itemId, patch) => {
+      const next: ItemEdit = {
+        ...EMPTY_EDIT,
+        ...change.edits[itemId],
+        ...patch,
+      };
+      const empty = !next.add && !next.reduce && !next.price && !next.removed;
+      setItemEdit(itemId, empty ? null : next);
+    },
+    onRemove: (l: ChangeLine) => {
+      if (l.isNew)
+        actions?.edit(change.id, {
+          added: change.added.filter((r) => r.id !== l.id),
+        });
+      // CC-07: pekerjaan yang sudah bervolume tidak dapat dihapus.
+      else if ((realization.recorded ?? realization.volumes).get(l.id))
+        setNotice({
+          tone: "error",
+          text: "Pekerjaan yang sudah memiliki realisasi tidak dapat dihapus. Kurangi volume sampai batas realisasi atau catat keputusan terdokumentasi.",
+        });
+      else
+        setItemEdit(l.id, {
           ...EMPTY_EDIT,
-          ...change.edits[itemId],
-          ...patch,
-        };
-        const empty = !next.add && !next.reduce && !next.price && !next.removed;
-        setItemEdit(slug, change.id, itemId, empty ? null : next);
-      }),
-    onRemove: (l: ChangeLine) =>
-      run(() =>
-        l.isNew
-          ? removeAddedItem(slug, change.id, l.id)
-          : setItemEdit(slug, change.id, l.id, {
-              ...EMPTY_EDIT,
-              ...change.edits[l.id],
-              removed: true,
-            }),
-      ),
-    onRestore: (l: ChangeLine) =>
-      run(() => setItemEdit(slug, change.id, l.id, null)),
+          ...change.edits[l.id],
+          removed: true,
+        });
+    },
+    onRestore: (l: ChangeLine) => setItemEdit(l.id, null),
   };
 
   // Baris tampil + kedalaman; filter mempertahankan kelompok induk.
@@ -281,7 +287,9 @@ function EditorBody({
             data-testid="status-draf"
           >
             {editable
-              ? "Tersimpan otomatis • kontrak aktif tidak berubah"
+              ? dirty
+                ? "Ada perubahan belum tersimpan"
+                : "Draf tersimpan • kontrak aktif tidak berubah"
               : "Hanya baca"}
           </span>
         </div>
@@ -352,10 +360,19 @@ function EditorBody({
               supportDoc: change.supportDoc,
               durationDays: change.durationDays,
               ...(change.kind !== "cco"
-                ? { approvalDoc: change.approvalDoc }
+                ? {
+                    approvalDoc: change.approvalDoc,
+                    ...(simulated
+                      ? {}
+                      : { officialValue: change.officialValue }),
+                  }
                 : {}),
             }}
-            onChange={(p) => run(() => updateDraft(slug, change.id, p))}
+            files={source.files?.(change, editable)}
+            onChange={(p) => {
+              setNotice(null);
+              actions?.edit(change.id, p);
+            }}
           />
         </section>
       ) : null}
@@ -419,13 +436,12 @@ function EditorBody({
               </option>
             </select>
             {editable ? (
-              <Button
-                variant="outline"
-                onClick={() => setAddOpen(true)}
-                className="md:ml-auto"
-              >
-                <Plus aria-hidden /> Tambah pekerjaan
-              </Button>
+              <div className="flex flex-wrap gap-2 md:ml-auto">
+                {actions.importTool(change)}
+                <Button variant="outline" onClick={() => setAddOpen(true)}>
+                  <Plus aria-hidden /> Tambah pekerjaan
+                </Button>
+              </div>
             ) : null}
           </div>
           <p
@@ -458,7 +474,7 @@ function EditorBody({
               rows={rows}
               ev={ev}
               mode={mode}
-              actions={actions}
+              actions={itemActions}
             />
           ) : (
             <ChangeItemsList rows={rows} ev={ev} onOpen={setSheetId} />
@@ -466,23 +482,23 @@ function EditorBody({
           <ItemSheet
             line={sheetLine}
             path={sheetId ? (ev.paths.get(sheetId) ?? "") : ""}
-            actions={actions}
+            actions={itemActions}
             onClose={() => setSheetId(null)}
           />
-          {addOpen ? (
+          {addOpen && actions ? (
             <AddItemDialog
               open
               onOpenChange={setAddOpen}
-              slug={slug}
-              changeId={change.id}
+              newId={actions.newItemId}
               rows={ev.displayRows}
               paths={ev.paths}
-              onAdd={(row) =>
-                run(
-                  () => addItem(slug, change.id, row),
-                  `Pekerjaan ${row.description} ditambahkan.`,
-                )
-              }
+              onAdd={(row) => {
+                actions.edit(change.id, { added: [...change.added, row] });
+                setNotice({
+                  tone: "ok",
+                  text: `Pekerjaan ${row.description} ditambahkan. Isi jadwalnya di bagian Jadwal.`,
+                });
+              }}
             />
           ) : null}
         </section>
@@ -522,40 +538,13 @@ function EditorBody({
               ))}
             </div>
           </div>
-          {scheduleView === "baru" ? (
-            <ScheduleWorkspace
-              key={`baru-${change.id}`}
-              project={scheduleProject(false)}
-              rabRows={ev.finalRows}
-              onOpenCco={() => undefined}
-              variant={{
-                stateVersion: scheduleVersionOf(change.id),
-                editable,
-                calendar: calendarOf(change, ev),
-                initial: initialScheduleOf(change),
-                readOnlyLabel: "Versi tercatat • hanya baca",
-                hideCcoLink: true,
-              }}
-            />
-          ) : (
-            <ScheduleWorkspace
-              key={`dasar-${change.id}`}
-              project={scheduleProject(true)}
-              rabRows={change.base.rows}
-              onOpenCco={() => undefined}
-              variant={{
-                stateVersion: `${scheduleVersionOf(change.id)}:dasar`,
-                editable: false,
-                calendar: {
-                  start: change.base.start,
-                  durationDays: change.base.durationDays,
-                },
-                initial: change.base.schedule,
-                readOnlyLabel: "Versi lama • hanya baca",
-                hideCcoLink: true,
-              }}
-            />
-          )}
+          <ScheduleWorkspace
+            key={`${scheduleView}-${change.id}`}
+            project={scheduleProject(scheduleView === "dasar")}
+            rabRows={scheduleView === "dasar" ? change.base.rows : ev.finalRows}
+            onOpenCco={() => undefined}
+            {...source.schedule(change, ev, scheduleView === "dasar")}
+          />
         </>
       ) : null}
 
@@ -568,59 +557,55 @@ function EditorBody({
         aria-label="Tindakan perubahan"
         className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2"
       >
-        {readOnly ? (
+        {!actions ? (
           <p className="text-[13px] text-muted-foreground">
-            Contoh hanya baca. Pembuatan, pencatatan dan aktivasi perubahan
-            belum tersedia pada prototipe ini.
+            {simulated
+              ? "Contoh hanya baca. Pembuatan, pencatatan dan aktivasi perubahan belum tersedia pada prototipe ini."
+              : "Hanya baca. Perubahan kontrak dikerjakan Team Leader proyek ini."}
           </p>
         ) : editable ? (
           <>
             <Button
               variant="destructive"
+              disabled={busy}
               onClick={() =>
-                hasContent(change)
-                  ? setConfirm(true)
-                  : run(() => {
-                      discardDraft(slug, change.id);
-                      onBack();
-                    })
+                hasContent(change) ? setConfirm(true) : discard()
               }
             >
               Batalkan draf
             </Button>
-            <span className="ml-auto" />
-            {change.kind === "cco" ? (
-              <Button
-                onClick={() =>
-                  run(
-                    () => recordProposal(slug, change.id),
-                    "Usulan CCO tercatat. Kontrak aktif tidak berubah.",
-                  )
-                }
-              >
-                Catat sebagai usulan
-              </Button>
-            ) : (
-              <Button
-                onClick={() =>
-                  run(
-                    () => recordApproval(slug, change.id),
-                    "Pengesahan tercatat. Periksa syarat aktivasi.",
-                  )
-                }
-              >
-                Catat pengesahan
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              className="ml-auto"
+              disabled={busy || !dirty}
+              onClick={() =>
+                void run(() => actions.save(change.id), "Draf tersimpan.")
+              }
+            >
+              {busy ? "Menyimpan…" : "Simpan draf"}
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  () => actions.record(change.id),
+                  change.kind === "cco"
+                    ? "Usulan CCO tercatat. Kontrak aktif tidak berubah."
+                    : "Pengesahan tercatat. Periksa syarat aktivasi.",
+                )
+              }
+            >
+              {change.kind === "cco"
+                ? "Catat sebagai usulan"
+                : "Catat pengesahan"}
+            </Button>
           </>
         ) : change.kind === "cco" && change.status === "usulan" ? (
           <Button
             className="ml-auto"
+            disabled={busy}
             onClick={() =>
-              run(() => {
-                const next = addendumFromProposal(slug, change.id);
-                onOpen(next.id);
-              })
+              void run(async () => onOpen(await actions.toAddendum(change.id)))
             }
           >
             Catat addendum dari usulan
@@ -630,28 +615,28 @@ function EditorBody({
             <p id="aktivasi-info" className="text-[13px] text-muted-foreground">
               {failed.length
                 ? `Aktivasi ditahan: ${failed.length} syarat belum terpenuhi (lihat Perbandingan & aktivasi).`
-                : change.effectiveDate > "2026-12-22"
+                : change.effectiveDate > today
                   ? `Siap diaktivasi. Berlaku mulai ${formatDate(change.effectiveDate)}; versi saat ini tetap berlaku sampai tanggal itu.`
                   : "Siap diaktivasi."}
             </p>
             <Button
               className="ml-auto"
-              disabled={failed.length > 0}
+              disabled={busy || failed.length > 0}
               aria-describedby="aktivasi-info"
               onClick={() =>
-                run(
-                  () => activate(slug, change.id),
-                  `${change.versionLabel} diaktivasi (simulasi). Versi lama tersimpan sebagai riwayat hanya baca.`,
+                void run(
+                  () => actions.activate(change.id),
+                  `${change.versionLabel} diaktifkan. Versi lama tersimpan sebagai riwayat hanya baca.`,
                 )
               }
             >
-              Aktifkan (simulasi)
+              Aktifkan versi baru
             </Button>
           </>
         ) : (
           <p className="text-[13px] text-muted-foreground">
             {change.activatedAt
-              ? `Diaktivasi (simulasi) • berlaku mulai ${formatDate(change.effectiveDate)}. Dokumen hanya baca.`
+              ? `Diaktifkan • berlaku mulai ${formatDate(change.effectiveDate)}. Dokumen hanya baca.`
               : "Dokumen tercatat • hanya baca."}
           </p>
         )}
@@ -668,16 +653,7 @@ function EditorBody({
             <Button variant="outline" onClick={() => setConfirm(false)}>
               Kembali ke draf
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() =>
-                run(() => {
-                  discardDraft(slug, change.id);
-                  setConfirm(false);
-                  onBack();
-                })
-              }
-            >
+            <Button variant="destructive" disabled={busy} onClick={discard}>
               Batalkan draf
             </Button>
           </DialogFooter>

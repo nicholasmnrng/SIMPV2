@@ -21,6 +21,7 @@ import {
   type MeasuredItem,
   type StoredRow,
   toPayload,
+  type WeekContract,
 } from "../entry";
 import type { Evidence, WeekVersion } from "../measurement";
 import { MeasurementTable } from "./measurement-table";
@@ -31,6 +32,7 @@ interface Props {
   projectId: string;
   weekNo: number;
   months: { no: number; label: string }[];
+  contracts: WeekContract[];
   items: MeasuredItem[];
   shown: WeekVersion | null;
   stored: Record<string, StoredRow>;
@@ -47,7 +49,7 @@ type Notice = { status: "ok" | "error"; message: string } | null;
 
 /** Rekap harian → hasil ukur → alasan → Sahkan Minggu (MG-02, MG-03). */
 export function MeasurementWorkspace(props: Props) {
-  const { shown, items, stored, months, canEdit } = props;
+  const { shown, items, stored, months, contracts, canEdit } = props;
   const hydrated = useHydrated();
   const [revising, setRevising] = useState(false);
   const editable = canEdit && (shown === null || shown.isDraft || revising);
@@ -82,7 +84,7 @@ export function MeasurementWorkspace(props: Props) {
 
   const monthNos = months.map((m) => m.no);
   const checks = new Map(
-    items.map((i) => [i.id, checkRow(i, rows[i.id]!, monthNos)]),
+    items.map((i) => [i.id, checkRow(i, rows[i.id]!, monthNos, contracts)]),
   );
   const problems = items.filter(
     (i) => Object.keys(checks.get(i.id)?.errors ?? {}).length > 0,
@@ -97,6 +99,18 @@ export function MeasurementWorkspace(props: Props) {
     setRows((r) => ({ ...r, [id]: { ...r[id]!, ...patch } }));
   };
 
+  const focusError = (id: string) => {
+    const e = checks.get(id)?.errors ?? {};
+    const at = e.measured
+      ? "ukur"
+      : e.reason
+        ? "alasan"
+        : e.allocation
+          ? "bulan"
+          : "versi";
+    document.getElementById(`${at}-${id}`)?.focus();
+  };
+
   /** null = gagal; pesannya sudah ditampilkan dan isian tetap di layar. */
   const save = async (): Promise<{ id: string; version: number } | null> => {
     const wrong = items.find((i) => checks.get(i.id)?.invalid);
@@ -106,8 +120,7 @@ export function MeasurementWorkspace(props: Props) {
         message: `${wrong.code}: isian bukan angka yang sah.`,
       });
       setShowErrors(true);
-      const at = checks.get(wrong.id)?.errors.measured ? "ukur" : "bulan";
-      document.getElementById(`${at}-${wrong.id}`)?.focus();
+      focusError(wrong.id);
       return null;
     }
     if (reasonMissing) {
@@ -123,7 +136,7 @@ export function MeasurementWorkspace(props: Props) {
         week: props.weekNo,
         expectedVersion: draft?.version ?? 0,
         revisionReason: reason ?? "",
-        items: toPayload(items, rows, monthNos),
+        items: toPayload(items, rows, monthNos, contracts),
       });
     } catch {
       setNotice({ status: "error", message: OFFLINE });
@@ -159,13 +172,11 @@ export function MeasurementWorkspace(props: Props) {
       setShowErrors(true);
       const first = problems[0];
       if (first) {
-        const e = checks.get(first.id)?.errors ?? {};
         setNotice({
           status: "error",
           message: `${problems.length} pekerjaan perlu dilengkapi, mulai dari ${first.code} ${first.description}.`,
         });
-        const at = e.measured ? "ukur" : e.reason ? "alasan" : "bulan";
-        document.getElementById(`${at}-${first.id}`)?.focus();
+        focusError(first.id);
         return;
       }
       if (props.blockers.length) {
@@ -255,6 +266,7 @@ export function MeasurementWorkspace(props: Props) {
         stored={editable || !shown ? null : stored}
         active={isRevision ? props.active : null}
         months={months}
+        contracts={contracts}
         editable={editable}
         showErrors={showErrors}
         showCumulative={!props.outdated}

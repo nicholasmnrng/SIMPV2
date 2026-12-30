@@ -4,9 +4,17 @@ import {
   type ContractData,
   type ContractState,
   loadContract,
+  loadDraftRows,
+  loadVersions,
 } from "@/features/rab/contract";
-import { parseDecimal, VOLUME_DP } from "@/features/rab/decimal";
+import { VOLUME_DP } from "@/features/rab/decimal";
 import { plainToScaled } from "@/features/rab/import/cells";
+import {
+  type VersionInfo,
+  versionOn,
+  versionsWithin,
+} from "@/features/rab/versions";
+import type { RabRow } from "@/features/rab/types";
 import { itemPaths } from "@/features/reports/daily";
 import type { DailyStatus } from "@/features/reports/types";
 import { currentVersion } from "@/features/reports/versions";
@@ -24,6 +32,7 @@ import {
 import { loadPlan, loadPlanTargets } from "@/features/schedule/plan";
 import { contractCalendarInput } from "@/features/schedule/targets";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
+import { contractVolumes, roomFor } from "./contract-basis";
 import type { MeasuredItem, StoredRow } from "./entry";
 import {
   contractMonth,
@@ -31,9 +40,13 @@ import {
   datesBetween,
   isRequiredDay,
   monthsOfWeek,
+  sundayOf,
 } from "./periods";
 import {
   addVolumes,
+  BASIS_UNAVAILABLE,
+  basisNote,
+  type OfficialBasis,
   officialByWeek,
   projectPercent,
   type Volumes,
@@ -71,6 +84,8 @@ export interface WeekRecord {
   sourceChanged: boolean;
   /** Minggu sebelumnya yang disahkan ulang sesudah minggu ini. */
   changedBy: number | null;
+  /** Versi kontrak yang menjadi dasar pengesahannya. */
+  contractVersionId: string | null;
   volumes: Volumes;
 }
 
@@ -100,6 +115,7 @@ export async function loadSummary(
     versionNo: number(field(w, "version_no")),
     sourceChanged: field(w, "source_changed") === true,
     changedBy: number(field(w, "changed_by")),
+    contractVersionId: text(field(w, "contract_version_id")),
     volumes: volumes(field(w, "volumes")),
   }));
   return {
@@ -125,10 +141,55 @@ const basisOf = (d: ContractData) =>
     officialValue: d.identity.officialValue || null,
   });
 
-/** Realisasi resmi kumulatif per minggu untuk Time Schedule; null = belum ada. */
+/**
+ * Dasar dan nilai progres mingguan resmi, dengan perhitungan yang sama seperti
+ * Laporan Mingguan. null = belum ada pengesahan; undefined = gagal dimuat.
+ */
+export async function loadOfficialBasis(
+  supabase: Supabase,
+  contract: ContractData,
+  summary: MeasurementSummary,
+  versions: readonly VersionInfo[],
+  labelOf: (v: VersionInfo) => string,
+): Promise<OfficialBasis | null | undefined> {
+  const approved = [...summary.weeks.values()]
+    .filter((w) => w.approvedAt)
+    .sort((a, b) => a.week - b.week);
+  const last = approved.at(-1);
+  if (!last) return null;
+  const labels = new Map(versions.map((v) => [v.id, labelOf(v)]));
+  const id = last.contractVersionId ?? "";
+  const label = labels.get(id);
+  const rows =
+    id === contract.version.id
+      ? contract.rows
+      : await loadDraftRows(supabase, id);
+  if (!label || !rows) return undefined;
+  return {
+    label,
+    percent:
+      officialByWeek(
+        rows,
+        basisOf({ ...contract, rows }).work,
+        approvedWeeks(summary),
+        last.week,
+      ).at(-1) ?? null,
+    weeks: new Map(
+      approved.map((w) => [
+        w.week,
+        labels.get(w.contractVersionId ?? "") ?? "",
+      ]),
+    ),
+  };
+}
+
+/**
+ * Realisasi resmi kumulatif per minggu untuk Time Schedule pada kontrak yang
+ * ditampilkan, beserta penjelasan dasarnya; null = belum ada.
+ */
 export async function loadProjectRealization(
   contract: ContractData,
-): Promise<(number | null)[] | null> {
+): Promise<{ weeks: (number | null)[]; note: string | null } | null> {
   if (contract.project.status === "draf") return null;
   const input = contractCalendarInput(
     contract.identity.startDate,
@@ -137,15 +198,34 @@ export async function loadProjectRealization(
   const built = input ? buildCalendar(input) : null;
   const supabase = await createSupabaseServerClient();
   if (!built?.ok || !supabase) return null;
-  const summary = await loadSummary(supabase, contract.project.id);
-  const approved = summary && approvedWeeks(summary);
-  if (!approved?.size) return null;
-  return officialByWeek(
+  const [summary, versions] = await Promise.all([
+    loadSummary(supabase, contract.project.id),
+    loadVersions(supabase, contract.project.id),
+  ]);
+  if (!summary) return null;
+  const approved = approvedWeeks(summary);
+  if (!approved.size) return null;
+  const weeks = officialByWeek(
     contract.rows,
     basisOf(contract).work,
     approved,
     built.calendar.weeks.length,
   );
+  const official =
+    versions &&
+    (await loadOfficialBasis(
+      supabase,
+      contract,
+      summary,
+      versions,
+      versionLabel,
+    ));
+  return {
+    weeks,
+    note: official
+      ? basisNote(versionLabel(contract.version), weeks, official)
+      : BASIS_UNAVAILABLE,
+  };
 }
 
 export interface ProjectProgress {
@@ -156,16 +236,23 @@ export interface ProjectProgress {
   provisional: number | null;
   target: number | null;
   deviation: number | null;
+  /** Dasar kontrak saat resmi dan sementara memakai versi berbeda (PG-06). */
+  basis: { official: string; provisional: string } | null;
 }
 
 export interface MeasurementOverview {
   contract: ContractData;
+  versions: VersionInfo[];
   calendar: ContractCalendar;
   today: string;
   isTeamLeader: boolean;
   summary: MeasurementSummary;
   progress: ProjectProgress;
 }
+
+/** Label dan nomor versi; label dapat sama antarrevisi. */
+export const versionLabel = (v: { label: string; versionNo: number }) =>
+  `${v.label} (versi ${v.versionNo})`;
 
 export type OverviewState =
   | NotOk
@@ -187,21 +274,36 @@ export async function loadOverview(code: string): Promise<OverviewState> {
   if (!built?.ok || contract.project.status === "draf")
     return { kind: "not-started", contract };
   const { calendar } = built;
-  const [summary, leader, plan] = await Promise.all([
+  const [summary, leader, versions] = await Promise.all([
     loadSummary(supabase, contract.project.id),
     supabase.rpc("has_project_role", {
       p_project: contract.project.id,
       p_roles: ["team_leader"],
     }),
-    loadPlan(supabase, contract.version.id),
+    loadVersions(supabase, contract.project.id),
   ]);
-  const entries = plan ? await loadPlanTargets(supabase, plan.id) : null;
-  if (!summary || leader.error || !entries) return { kind: "unavailable" };
+  if (!summary || leader.error || !versions) return { kind: "unavailable" };
 
-  const basis = basisOf(contract);
+  // CC-06, PG-06: progres resmi, target dan deviasi memakai kontrak penutup
+  // minggu resmi terakhir; progres sementara memakai kontrak hari ini.
+  const closing = [...summary.weeks.values()]
+    .filter((w) => w.approvedAt)
+    .sort((a, b) => a.week - b.week)
+    .at(-1)?.contractVersionId;
+  const officialState =
+    closing && closing !== contract.version.id
+      ? await loadContract(code, { versionId: closing })
+      : state;
+  if (officialState.kind !== "ok") return officialState;
+  const official = officialState.data;
+  const plan = await loadPlan(supabase, official.version.id);
+  const entries = plan ? await loadPlanTargets(supabase, plan.id) : null;
+  if (!entries) return { kind: "unavailable" };
+
+  const basis = basisOf(official);
   const count = calendar.weeks.length;
   const real = officialByWeek(
-    contract.rows,
+    official.rows,
     basis.work,
     approvedWeeks(summary),
     count,
@@ -222,6 +324,7 @@ export async function loadOverview(code: string): Promise<OverviewState> {
     supabase,
     data: {
       contract,
+      versions,
       calendar,
       today: todayInZone(contract.project.timezone),
       isTeamLeader: leader.data === true && contract.project.status === "aktif",
@@ -229,16 +332,24 @@ export async function loadOverview(code: string): Promise<OverviewState> {
       progress: {
         official: current?.realCum ?? null,
         closedOn: calendar.weeks[last]?.end ?? null,
-        provisional: summary.dailyAfter.size
-          ? projectPercent(
-              contract.rows,
-              basis.work,
-              addVolumes(total, summary.dailyAfter),
-            )
-          : (current?.realCum ?? null),
+        provisional:
+          current || summary.dailyAfter.size
+            ? projectPercent(
+                contract.rows,
+                basisOf(contract).work,
+                addVolumes(total, summary.dailyAfter),
+              )
+            : null,
         target:
           current?.planCum == null ? null : Number(current.planCum) / 1e10,
         deviation: current?.dev ?? null,
+        basis:
+          official.version.id === contract.version.id
+            ? null
+            : {
+                official: versionLabel(official.version),
+                provisional: versionLabel(contract.version),
+              },
       },
     },
   };
@@ -272,6 +383,8 @@ export interface Evidence {
 export interface WeekPage {
   overview: MeasurementOverview;
   week: ContractWeek;
+  /** Kontrak yang berlaku dalam minggu ini; terakhir = kontrak penutup (CC-08). */
+  contracts: VersionInfo[];
   months: { no: number; start: string; end: string }[];
   days: WeekDay[];
   items: MeasuredItem[];
@@ -300,11 +413,31 @@ export async function loadWeek(
   const state = await loadOverview(code);
   if (state.kind !== "ok") return state;
   const { data: overview, supabase } = state;
-  const { contract, calendar, summary, today } = overview;
+  const { contract, calendar, summary, today, versions: all } = overview;
   const week = calendar.weeks[weekNo - 1];
   if (!week) return { kind: "no-week", contract };
 
-  const [reports, period] = await Promise.all([
+  // Sama dengan database: kontrak penutup = yang berlaku pada hari Minggu.
+  const contracts = versionsWithin(all, week.start, sundayOf(week.start));
+  const closing = contracts.at(-1);
+  if (!closing) return { kind: "unavailable" };
+  const approved = [...summary.weeks.values()].filter((w) => w.approvedAt);
+  const rowIds = new Set([
+    ...contracts.map((v) => v.id),
+    ...approved.flatMap((w) =>
+      w.week > weekNo && w.contractVersionId ? [w.contractVersionId] : [],
+    ),
+  ]);
+  const [loadedRows, reports, period] = await Promise.all([
+    Promise.all(
+      [...rowIds].map(async (id) => ({
+        id,
+        rows:
+          id === contract.version.id
+            ? contract.rows
+            : await loadDraftRows(supabase, id),
+      })),
+    ),
     supabase
       .from("daily_reports")
       .select(
@@ -327,51 +460,44 @@ export async function loadWeek(
     return { kind: "unavailable" };
   }
 
+  const rowsOf = new Map<string, RabRow[]>();
+  for (const { id, rows } of loadedRows) {
+    if (!rows) return { kind: "unavailable" };
+    rowsOf.set(id, rows);
+  }
+  const volumesOf = new Map(
+    [...rowsOf].map(([id, rows]) => [id, contractVolumes(rows)]),
+  );
+
   const months = monthsOfWeek(calendar, week).map((no) => ({
     no,
     ...contractMonth(calendar.start, calendar.end, no),
   }));
   const daily = new Map<
     string,
-    { total: bigint; by: Record<number, bigint> }
+    {
+      total: bigint;
+      months: Record<string, bigint>;
+      versions: Record<string, bigint>;
+    }
   >();
   for (const r of reports.data) {
     const month = contractMonthOf(calendar.start, r.report_date);
+    const version = versionOn(contracts, r.report_date)?.id ?? closing.id;
     for (const c of r.approved?.daily_contributions ?? []) {
       if (c.volume === null) continue;
-      const at = daily.get(c.work_item_id) ?? { total: 0n, by: {} };
+      const at = daily.get(c.work_item_id) ?? {
+        total: 0n,
+        months: {},
+        versions: {},
+      };
       const v = toScaled(c.volume);
       at.total += v;
-      at.by[month] = (at.by[month] ?? 0n) + v;
+      at.months[month] = (at.months[month] ?? 0n) + v;
+      at.versions[version] = (at.versions[version] ?? 0n) + v;
       daily.set(c.work_item_id, at);
     }
   }
-  const before = new Map<string, bigint>();
-  const others = new Map<string, bigint>();
-  for (const [n, vols] of approvedWeeks(summary))
-    for (const [id, v] of vols) {
-      if (n < weekNo) before.set(id, (before.get(id) ?? 0n) + v);
-      if (n !== weekNo) others.set(id, (others.get(id) ?? 0n) + v);
-    }
-  const paths = itemPaths(contract.rows);
-  const items = contract.rows
-    .filter((r) => r.kind === "item")
-    .map((r): MeasuredItem => {
-      const volume = parseDecimal(r.volume, VOLUME_DP);
-      const d = daily.get(r.id);
-      return {
-        id: r.id,
-        code: paths.get(r.id) ?? r.code,
-        description: r.description,
-        unit: r.unit,
-        contract: volume.ok ? volume.scaled : 0n,
-        previous: before.get(r.id) ?? 0n,
-        others: others.get(r.id) ?? 0n,
-        daily: d?.total ?? 0n,
-        dailyByMonth: d?.by ?? {},
-      };
-    });
-
   const versions = (period.data?.versions ?? [])
     .map((v): WeekVersion => ({
       id: v.id,
@@ -399,6 +525,49 @@ export async function loadWeek(
     ? await loadVersionContent(supabase, shown.id)
     : { stored: {}, evidence: [] };
   if (!content) return { kind: "unavailable" };
+
+  const approvedVolumes = approved.map((w) => ({
+    week: w.week,
+    volumes: w.volumes,
+    contract: volumesOf.get(w.contractVersionId ?? "") ?? new Map(),
+  }));
+  // Pekerjaan kontrak penutup, lalu pekerjaan versi lama yang masih bervolume.
+  const listed = new Set<string>();
+  const items = contracts.toReversed().flatMap((v) => {
+    const rows = rowsOf.get(v.id) ?? [];
+    const paths = itemPaths(rows);
+    return rows.flatMap((r): MeasuredItem[] => {
+      if (r.kind !== "item" || listed.has(r.id)) return [];
+      const d = daily.get(r.id);
+      if (v !== closing && !d && !content.stored[r.id]) return [];
+      listed.add(r.id);
+      const volume = volumesOf.get(closing.id)?.get(r.id) ?? 0n;
+      return [
+        {
+          id: r.id,
+          code: paths.get(r.id) ?? r.code,
+          description: r.description,
+          unit: r.unit,
+          contract: volume,
+          previous: approved.reduce(
+            (s, w) => (w.week < weekNo ? s + (w.volumes.get(r.id) ?? 0n) : s),
+            0n,
+          ),
+          room: roomFor(r.id, weekNo, volume, approvedVolumes),
+          daily: d?.total ?? 0n,
+          dailyByMonth: d?.months ?? {},
+          byVersion: Object.fromEntries(
+            contracts.flatMap((c) => {
+              const own = volumesOf.get(c.id)?.get(r.id);
+              return own === undefined
+                ? []
+                : [[c.id, { contract: own, daily: d?.versions[c.id] ?? 0n }]];
+            }),
+          ),
+        },
+      ];
+    });
+  });
 
   const byDate = new Map(reports.data.map((r) => [r.report_date, r]));
   const days = datesBetween(week.start, week.end).map((date): WeekDay => {
@@ -432,6 +601,7 @@ export async function loadWeek(
     data: {
       overview,
       week,
+      contracts,
       months,
       days,
       items,
@@ -455,7 +625,7 @@ async function loadVersionContent(
     supabase
       .from("measured_items")
       .select(
-        "work_item_id, daily_volume::text, measured_volume::text, reason, measurement_allocations(month_no, volume::text)",
+        "work_item_id, daily_volume::text, measured_volume::text, reason, measurement_allocations(month_no, volume::text), measurement_version_parts(contract_version_id, volume::text)",
       )
       .eq("approval_id", approvalId),
     supabase
@@ -490,6 +660,12 @@ async function loadVersionContent(
             r.measurement_allocations.map((a) => [
               a.month_no,
               toScaled(a.volume),
+            ]),
+          ),
+          parts: Object.fromEntries(
+            r.measurement_version_parts.map((p) => [
+              p.contract_version_id,
+              toScaled(p.volume),
             ]),
           ),
         },

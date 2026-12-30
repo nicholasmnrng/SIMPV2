@@ -5,6 +5,7 @@ import type { ProjectStatus } from "@/features/team/input";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
 import { dbNumberToInput, type IdentityField } from "./contract-input";
 import type { RabRow } from "./types";
+import type { VersionInfo } from "./versions";
 
 type Supabase = NonNullable<
   Awaited<ReturnType<typeof createSupabaseServerClient>>
@@ -30,6 +31,7 @@ export interface ContractData {
     versionNo: number;
     taxLabel: string;
     rabRevision: number;
+    effectiveDate: string;
   };
   rows: RabRow[];
   lastImport: { fileName: string; occurredAt: string; actor: string } | null;
@@ -45,48 +47,94 @@ export type ContractState =
   | { kind: "unavailable" }
   | { kind: "ok"; data: ContractData };
 
-/** Baris RAB versi draf dalam urutan tampil (pre-order). */
+/** Batas baris PostgREST (config.jsonc max_rows): RAB dimuat per halaman. */
+const PAGE = 1000;
+
+/** Baris RAB satu versi dalam urutan tampil (pre-order). */
 export async function loadDraftRows(
   supabase: Supabase,
   versionId: string,
 ): Promise<RabRow[] | null> {
-  const { data, error } = await supabase
-    .from("item_versions")
-    .select(
-      // Angka dibaca sebagai teks agar presisi numeric tidak melewati float JSON.
-      "work_item_id, parent_item_id, kind, code, description, unit, volume::text, unit_price::text",
-    )
-    .eq("contract_version_id", versionId)
-    .order("position");
-  if (error) {
-    console.error("rab.load.rows", error.code);
-    return null;
+  const rows: RabRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("item_versions")
+      .select(
+        // Angka dibaca sebagai teks agar presisi numeric tidak melewati float JSON.
+        "work_item_id, parent_item_id, kind, code, description, unit, volume::text, unit_price::text",
+      )
+      .eq("contract_version_id", versionId)
+      .order("position")
+      .range(from, from + PAGE - 1);
+    if (error) {
+      console.error("rab.load.rows", error.code);
+      return null;
+    }
+    for (const r of data)
+      rows.push({
+        id: r.work_item_id,
+        parentId: r.parent_item_id,
+        kind: r.kind,
+        code: r.code,
+        description: r.description,
+        unit: r.unit ?? "",
+        volume: dbNumberToInput(r.volume),
+        unitPrice: dbNumberToInput(r.unit_price),
+      });
+    if (data.length < PAGE) return rows;
   }
-  return data.map((r) => ({
-    id: r.work_item_id,
-    parentId: r.parent_item_id,
-    kind: r.kind,
-    code: r.code,
-    description: r.description,
-    unit: r.unit ?? "",
-    volume: dbNumberToInput(r.volume),
-    unitPrice: dbNumberToInput(r.unit_price),
-  }));
 }
 
-/** Versi kontrak draf (atau terbaru) proyek. */
-export async function loadVersion(supabase: Supabase, projectId: string) {
-  const { data, error } = await supabase
+/** Versi tertentu, atau versi yang berlaku pada satu tanggal. */
+export type VersionPick = { versionId: string } | { date: string };
+
+/** Tanpa `pick`: versi draf (proyek draf hanya memiliki satu versi). */
+export async function loadVersion(
+  supabase: Supabase,
+  projectId: string,
+  pick?: VersionPick,
+) {
+  let query = supabase
     .from("contract_versions")
     .select(
-      "id, label, version_no, status, document_number, document_date, start_date, end_date, tax_label, tax_rate::text, official_value::text, rab_revision",
+      "id, label, version_no, status, document_number, document_date, start_date, end_date, tax_label, tax_rate::text, official_value::text, rab_revision, effective_date",
     )
-    .eq("project_id", projectId)
+    .eq("project_id", projectId);
+  if (pick)
+    query =
+      "versionId" in pick
+        ? query.eq("id", pick.versionId)
+        : query.or(`effective_date.is.null,effective_date.lte.${pick.date}`);
+  const { data, error } = await query
     .order("version_no", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) console.error("rab.load.version", error.code);
   return error ? undefined : data;
+}
+
+/** Seluruh versi yang sudah diaktifkan, termasuk yang baru berlaku nanti. */
+export async function loadVersions(
+  supabase: Supabase,
+  projectId: string,
+): Promise<VersionInfo[] | null> {
+  const { data, error } = await supabase
+    .from("contract_versions")
+    .select("id, version_no, label, effective_date, start_date, change_id")
+    .eq("project_id", projectId)
+    .eq("status", "aktif")
+    .order("version_no");
+  if (error) {
+    console.error("rab.load.versions", error.code);
+    return null;
+  }
+  return data.map((v) => ({
+    id: v.id,
+    versionNo: v.version_no,
+    label: v.label,
+    effectiveDate: v.effective_date ?? v.start_date ?? "",
+    changeId: v.change_id,
+  }));
 }
 
 function field(changes: unknown, key: string): string | null {
@@ -97,9 +145,14 @@ function field(changes: unknown, key: string): string | null {
 
 /**
  * Kontrak, identitas PR-01 dan RAB satu proyek. RLS: Administrator dan tim
- * internal membaca; Owner tidak melihat data kontrak (forbidden).
+ * internal membaca; Owner tidak melihat data kontrak (forbidden). Bawaan: versi
+ * yang berlaku hari ini. `reportDate`: versi yang dicatat laporan tanggal itu,
+ * atau versi yang berlaku pada tanggalnya bila laporan belum dibuat (CC-06).
  */
-export async function loadContract(code: string): Promise<ContractState> {
+export async function loadContract(
+  code: string,
+  pick?: VersionPick | { reportDate: string },
+): Promise<ContractState> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { kind: "unconfigured" };
   const { data: auth } = await supabase.auth.getUser();
@@ -117,6 +170,23 @@ export async function loadContract(code: string): Promise<ContractState> {
   }
   if (!project.data) return { kind: "not-found" };
   const p = project.data;
+  const today = todayInZone(p.timezone);
+  let chosen: VersionPick = { date: today };
+  if (pick && "reportDate" in pick) {
+    const report = await supabase
+      .from("daily_reports")
+      .select("contract_version_id")
+      .eq("project_id", p.id)
+      .eq("report_date", pick.reportDate)
+      .maybeSingle();
+    if (report.error) {
+      console.error("rab.load.report", report.error.code);
+      return { kind: "unavailable" };
+    }
+    chosen = report.data
+      ? { versionId: report.data.contract_version_id }
+      : { date: pick.reportDate };
+  } else if (pick) chosen = pick;
 
   const [profile, contract, version, lastImport, member] = await Promise.all([
     supabase.from("profiles").select("is_admin").eq("id", userId).maybeSingle(),
@@ -125,7 +195,7 @@ export async function loadContract(code: string): Promise<ContractState> {
       .select("location, fiscal_year, agency, consultant, contractor, revision")
       .eq("project_id", p.id)
       .maybeSingle(),
-    loadVersion(supabase, p.id),
+    loadVersion(supabase, p.id, chosen),
     supabase
       .from("audit_events")
       .select("occurred_at, changes")
@@ -160,7 +230,6 @@ export async function loadContract(code: string): Promise<ContractState> {
   const rows = await loadDraftRows(supabase, version.id);
   if (!rows) return { kind: "unavailable" };
 
-  const today = todayInZone(p.timezone);
   const isLeader = member.data.some(
     (m) =>
       m.active_from <= today &&
@@ -195,6 +264,7 @@ export async function loadContract(code: string): Promise<ContractState> {
         versionNo: version.version_no,
         taxLabel: version.tax_label,
         rabRevision: version.rab_revision,
+        effectiveDate: version.effective_date ?? version.start_date ?? "",
       },
       rows,
       lastImport: lastImport.data

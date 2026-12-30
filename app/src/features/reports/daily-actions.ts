@@ -195,7 +195,7 @@ export async function fetchDailyReport(input: {
   const code = str(get(input, "code"));
   const date = get(input, "date");
   if (!code || !isIsoDate(date)) return null;
-  const state = await loadContract(code);
+  const state = await loadContract(code, { reportDate: date });
   if (state.kind !== "ok") return null;
   const supabase = await createSupabaseServerClient();
   if (!supabase) return null;

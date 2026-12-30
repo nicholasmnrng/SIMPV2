@@ -1,6 +1,7 @@
 import { type ParsedDecimal, percentOf } from "@/features/rab/decimal";
 import { parseDecimal, PRICE_DP } from "@/features/rab/decimal";
 import type { RabRow } from "@/features/rab/types";
+import { formatPercent } from "@/lib/format";
 
 /** Volume per pekerjaan, berskala VOLUME_DP. */
 export type Volumes = ReadonlyMap<string, bigint>;
@@ -53,4 +54,40 @@ export function officialByWeek(
     cumulative = addVolumes(cumulative, week);
     return projectPercent(rows, work, cumulative);
   });
+}
+
+/** Dasar progres mingguan resmi: kontrak penutup minggu resmi terakhir. */
+export interface OfficialBasis {
+  label: string;
+  percent: number | null;
+  /** Label versi kontrak pengesahan per minggu resmi. */
+  weeks: ReadonlyMap<number, string>;
+}
+
+export const BASIS_UNAVAILABLE =
+  "Dasar kontrak progres mingguan resmi belum dapat dimuat. Muat ulang halaman sebelum membandingkan realisasi.";
+
+/**
+ * U08, PG-06 • Penjelasan dasar realisasi pada jadwal satu versi kontrak; null
+ * bila seluruh minggu resmi disahkan dengan versi yang sama. `shown` adalah
+ * label versi jadwal, `realization` kumulatif per minggu pada dasar itu.
+ */
+export function basisNote(
+  shown: string,
+  realization: readonly (number | null)[] | null,
+  official: OfficialBasis | null,
+): string | null {
+  const percent = realization?.findLast((p) => p !== null);
+  if (percent == null || !official) return null;
+  if (official.label !== shown) {
+    const other =
+      official.percent === null ? "" : `: ${formatPercent(official.percent)}`;
+    return `Realisasi dan deviasi di jadwal ini dihitung dengan ${shown}: ${formatPercent(percent)}. Progres mingguan resmi memakai ${official.label}${other}.`;
+  }
+  const earlier = [...official.weeks]
+    .filter(([, label]) => label !== shown)
+    .map(([week]) => week)
+    .sort((a, b) => a - b);
+  if (!earlier.length) return null;
+  return `Realisasi resmi sama dengan progres mingguan: ${formatPercent(percent)} dengan ${shown}. Minggu ${earlier.join(", ")} disahkan dengan kontrak sebelumnya dan di jadwal ini dihitung ulang dengan ${shown}.`;
 }

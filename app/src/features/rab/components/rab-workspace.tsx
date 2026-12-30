@@ -35,7 +35,7 @@ import {
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ProjectSwitcher } from "@/features/dashboard/components/project-switcher";
 import { useHydrated } from "@/features/reports/store";
-import { CcoWorkspace } from "@/features/cco/components/cco-workspace";
+import { SimulatedCcoWorkspace } from "@/features/cco/components/cco-workspace";
 import { ScheduleWorkspace } from "@/features/schedule/components/schedule-workspace";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
@@ -191,12 +191,11 @@ export function RabWorkspace({ slug }: { slug: string }) {
             </p>
           )
         ) : hydrated ? (
-          <CcoWorkspace
+          <SimulatedCcoWorkspace
             key={slug}
             project={project}
             rows={saved}
             onOpenRab={() => setTab("rab")}
-            readOnly
           />
         ) : (
           <p className="py-10 text-center text-sm text-muted-foreground">

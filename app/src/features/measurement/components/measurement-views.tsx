@@ -30,6 +30,7 @@ import {
   type WeekPage,
   type WeekRecord,
   type WeekVersion,
+  versionLabel,
 } from "../measurement";
 import { MeasurementWorkspace } from "./measurement-workspace";
 import { ReportTabs } from "./report-tabs";
@@ -98,6 +99,12 @@ function Progress({ p }: { p: ProjectProgress }) {
           </div>
         ))}
       </dl>
+      {p.basis ? (
+        <p className="w-full text-[13px] text-muted-foreground">
+          Resmi, target dan deviasi memakai {p.basis.official}. Progres
+          sementara memakai {p.basis.provisional}.
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -381,6 +388,11 @@ export async function WeekView({
     no: m.no,
     label: `Bulan ${m.no} (${formatDateShort(m.start)}–${formatDateShort(m.end)})`,
   }));
+  const closing = d.contracts.at(-1);
+  const contracts = d.contracts.map((c, i) => ({
+    id: c.id,
+    label: `${c.label} (${i === 0 ? "sebelum" : "mulai"} ${formatDateShort((i === 0 ? d.contracts[1] : c)?.effectiveDate ?? c.effectiveDate)})`,
+  }));
   const active = summary.weeks.get(weekNo);
   const started = d.week.start <= today;
   const affected = d.laterWeeks.length
@@ -423,8 +435,8 @@ export async function WeekView({
           )}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          {contract.project.name} • {contract.version.label} (versi{" "}
-          {contract.version.versionNo}) •{" "}
+          {contract.project.name} •{" "}
+          {d.contracts.map(versionLabel).join(" lalu ")} •{" "}
           {months.map((m) => m.label).join(" dan ")}
         </p>
         {shown?.approvedAt ? (
@@ -460,12 +472,22 @@ export async function WeekView({
         </p>
       ) : null}
 
+      {closing && d.contracts.length > 1 ? (
+        <p role="note" className="text-sm text-muted-foreground">
+          {closing.label} berlaku mulai {formatDateLong(closing.effectiveDate)},
+          di tengah minggu ini. Bagi Hasil Ukur ke kontrak sebelum dan sesudah
+          tanggal itu; isi 0 bila tidak ada. Ringkasan akhir memakai volume{" "}
+          {closing.label}.
+        </p>
+      ) : null}
+
       {started ? (
         <MeasurementWorkspace
           key={`${weekNo}-${versionNo ?? "kini"}-${active?.versionNo ?? 0}`}
           projectId={contract.project.id}
           weekNo={weekNo}
           months={months}
+          contracts={contracts}
           items={d.items}
           shown={shown}
           stored={d.stored}
