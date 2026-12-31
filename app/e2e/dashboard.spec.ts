@@ -258,7 +258,11 @@ test.describe("laptop 1366 × 768", () => {
 
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox")).toBeVisible();
+    // Fokus opsi berpindah asinkron; tunggu sebelum tombol berikutnya.
+    const options = page.getByRole("option");
+    await expect(options.first()).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(options.nth(1)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/proyek\/lab-terpadu-blok-c$/);
 

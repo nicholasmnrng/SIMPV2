@@ -9,14 +9,11 @@ import {
 import type { createSupabaseServerClient } from "@/shared/supabase/server";
 import { createSupabaseServerClient as serverClient } from "@/shared/supabase/server";
 import type { ScheduleEntries } from "./engine";
-import { targetsToEntries } from "./targets";
+import { planTargetRows, targetsToEntries } from "./targets";
 
 type Supabase = NonNullable<
   Awaited<ReturnType<typeof createSupabaseServerClient>>
 >;
-
-/** Batas baris PostgREST (config.jsonc max_rows): sel jadwal dimuat per halaman. */
-const PAGE = 1000;
 
 export interface PlanInfo {
   id: string;
@@ -49,23 +46,15 @@ export async function loadPlanTargets(
   supabase: Supabase,
   planId: string,
 ): Promise<ScheduleEntries | null> {
-  const rows: { work_item_id: string; week: number; proportion: string }[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from("plan_targets")
-      .select("work_item_id, week, proportion::text")
-      .eq("plan_id", planId)
-      .order("work_item_id")
-      .order("week")
-      .range(from, from + PAGE - 1);
-    if (error) {
-      console.error("schedule.load.targets", error.code);
-      return null;
-    }
-    rows.push(...data);
-    if (data.length < PAGE) break;
+  // Satu panggilan untuk seluruh sel; hak baca diperiksa sekali di database.
+  const { data, error } = await supabase.rpc("get_plan_targets", {
+    p_plan: planId,
+  });
+  if (error) {
+    console.error("schedule.load.targets", error.code);
+    return null;
   }
-  return targetsToEntries(rows);
+  return targetsToEntries(planTargetRows(data));
 }
 
 export async function loadPlan(supabase: Supabase, versionId: string) {

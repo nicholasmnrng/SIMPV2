@@ -184,12 +184,12 @@ export function ContractValueStat({
       type="button"
       aria-haspopup="dialog"
       aria-expanded={open}
-      aria-label="Nilai kontrak, lihat rincian"
       className="group flex h-full w-full min-w-0 flex-col items-start bg-card px-3 py-2.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-4"
       onClick={desktop ? undefined : () => setOpen(true)}
     >
       <span className="flex w-full items-center justify-between gap-1 text-[13px] text-muted-foreground">
-        Nilai kontrak
+        <span aria-hidden>Nilai kontrak</span>
+        <span className="sr-only">Nilai kontrak, lihat rincian</span>
         <ChevronDown
           aria-hidden
           className={cn("size-4 transition-transform", open && "rotate-180")}

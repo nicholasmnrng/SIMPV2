@@ -197,3 +197,17 @@ export async function loadProjectTeam(code: string): Promise<TeamState> {
     },
   };
 }
+
+/** Boleh membuka pengelolaan tim: Administrator atau Team Leader aktif. */
+export async function canManageTeam(projectId: string): Promise<boolean> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return false;
+  const [admin, leader] = await Promise.all([
+    supabase.rpc("is_admin"),
+    supabase.rpc("has_project_role", {
+      p_project: projectId,
+      p_roles: ["team_leader"],
+    }),
+  ]);
+  return admin.data === true || leader.data === true;
+}

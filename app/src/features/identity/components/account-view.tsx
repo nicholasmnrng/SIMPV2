@@ -46,7 +46,7 @@ export async function AccountView() {
         className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3"
       >
         <div className="min-w-0 flex-1">
-          <h1 id="judul-akun" className="text-lg font-semibold">
+          <h1 id="judul-akun" className="text-xl font-semibold tracking-tight">
             {account.fullName}
           </h1>
           <p className="text-sm break-all text-muted-foreground">
@@ -118,7 +118,7 @@ export async function AccountView() {
                       <Link
                         href={`/akun/proyek/${encodeURIComponent(p.code)}`}
                         aria-label={`Kelola tim ${p.code}`}
-                        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                        className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
                       >
                         Kelola tim
                       </Link>
@@ -129,9 +129,9 @@ export async function AccountView() {
                       <Link
                         href={`/akun/proyek/${encodeURIComponent(p.code)}/rab`}
                         aria-label={`Kontrak dan RAB ${p.code}`}
-                        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                        className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
                       >
-                        Kontrak & RAB
+                        Kontrak dan RAB
                       </Link>
                     ) : null}
                   </div>

@@ -241,7 +241,7 @@ export function ProgressSummary({
             queue.length > 0 ? (
               <a
                 href="#antrean"
-                className="font-medium text-primary underline underline-offset-4 hover:text-brand"
+                className="font-medium text-primary underline underline-offset-4 hover:text-brand pointer-coarse:py-3.5"
               >
                 Lihat antrean
               </a>

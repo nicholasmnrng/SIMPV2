@@ -98,7 +98,7 @@ export function ProjectMeta({
           <Button
             variant="ghost"
             size="sm"
-            className="-my-1 h-7 gap-1.5 px-2 text-[13px] text-primary"
+            className="-my-1 h-7 pointer-coarse:h-11 gap-1.5 px-2 text-[13px] text-primary"
           >
             <FileText aria-hidden />
             Detail proyek

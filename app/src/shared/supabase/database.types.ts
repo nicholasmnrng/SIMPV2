@@ -2058,6 +2058,7 @@ export type Database = {
       };
       get_measurement_summary: { Args: { p_project: string }; Returns: Json };
       get_official_overview: { Args: { p_project: string }; Returns: Json };
+      get_plan_targets: { Args: { p_plan: string }; Returns: Json };
       get_recap_index: { Args: { p_project: string }; Returns: Json };
       get_recap_issues: {
         Args: { p_month: number; p_project: string };

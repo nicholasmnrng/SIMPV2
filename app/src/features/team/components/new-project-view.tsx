@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/components/app-shell/back-link";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/features/identity/accounts";
 import { NewProjectForm } from "./new-project-form";
@@ -20,17 +20,15 @@ export async function NewProjectView() {
     );
   return (
     <div className="flex flex-col gap-4">
-      <Link
-        href="/akun"
-        className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
-      >
-        ← Proyek saya
-      </Link>
+      <BackLink href="/akun">Proyek saya</BackLink>
       <section
         aria-labelledby="judul-proyek-baru"
         className="rounded-lg border bg-card p-4"
       >
-        <h1 id="judul-proyek-baru" className="text-lg font-semibold">
+        <h1
+          id="judul-proyek-baru"
+          className="text-xl font-semibold tracking-tight"
+        >
           Tambah proyek
         </h1>
         <p className="mt-1 mb-4 text-sm text-muted-foreground">

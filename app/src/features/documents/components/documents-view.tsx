@@ -3,6 +3,7 @@ import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { OwnerHeader } from "@/features/owner/components/owner-views";
 import { loadOfficialProject } from "@/features/owner/official-data";
+import { canManageTeam } from "@/features/team/team";
 import { Header, stateNotice } from "@/features/rab/components/contract-views";
 import { formatEventTime } from "@/features/team/history";
 import { formatDateLong } from "@/lib/format";
@@ -185,7 +186,12 @@ export async function DocumentsView({
     <div className="flex flex-col gap-4">
       {context.internal ? (
         <Header
-          d={{ project, version: official?.current ?? null, canEdit: false }}
+          d={{
+            project,
+            version: official?.current ?? null,
+            canEdit: false,
+            locked: await canManageTeam(project.id),
+          }}
           current="dokumen"
         />
       ) : (

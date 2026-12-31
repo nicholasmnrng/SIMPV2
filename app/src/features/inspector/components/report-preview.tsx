@@ -32,7 +32,7 @@ function Block({
   return (
     <section className="border-t py-3 first:border-t-0" aria-label={title}>
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h2 className="text-sm font-semibold">{title}</h2>
         {onEdit ? (
           <button
             type="button"

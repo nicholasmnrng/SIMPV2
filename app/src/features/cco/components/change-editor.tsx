@@ -410,7 +410,7 @@ function EditorBody({
                   aria-checked={mode === m}
                   onClick={() => setMode(m)}
                   className={cn(
-                    "min-h-8 rounded px-2.5 text-[13px] font-medium pointer-coarse:min-h-10",
+                    "min-h-8 rounded px-2.5 text-[13px] font-medium pointer-coarse:min-h-11",
                     mode === m ? "bg-card shadow-sm" : "text-muted-foreground",
                   )}
                 >
@@ -525,7 +525,7 @@ function EditorBody({
                   aria-checked={scheduleView === v}
                   onClick={() => setScheduleView(v)}
                   className={cn(
-                    "min-h-8 rounded px-2.5 font-medium pointer-coarse:min-h-10",
+                    "min-h-8 rounded px-2.5 font-medium pointer-coarse:min-h-11",
                     scheduleView === v
                       ? "bg-card shadow-sm"
                       : "text-muted-foreground",

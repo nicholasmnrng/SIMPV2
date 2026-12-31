@@ -17,6 +17,7 @@ import { analyzeWorkbook } from "@/features/rab/import/office-format";
 import type { RabContract, RabRow } from "@/features/rab/types";
 import {
   addMember,
+  anonClient,
   cleanup,
   createProject,
   createUser,
@@ -38,6 +39,7 @@ import {
 } from "./engine";
 import {
   contractCalendarInput,
+  planTargetRows,
   scheduleToTargets,
   targetsToEntries,
 } from "./targets";
@@ -69,6 +71,9 @@ describe("jadwal: transaksi utuh, presisi, hak dan acuan tetap", () => {
     ["engineer", "Eko Engineer"],
     ["owner", "Oka Owner"],
     ["tlb", "Team Leader Proyek B"],
+    ["luar", "Lina Tanpa Penugasan"],
+    ["lama", "Leo Penugasan Berakhir"],
+    ["nanti", "Nia Belum Mulai"],
   ] as const;
 
   const id = (key: string): string => {
@@ -218,6 +223,17 @@ describe("jadwal: transaksi utuh, presisi, hak dan acuan tetap", () => {
         active_from: from,
       });
     await member(projects.a, "tl", "team_leader");
+    for (const [who, active_from, active_until] of [
+      ["lama", wibDate(-30), wibDate(-1)],
+      ["nanti", wibDate(1), null],
+    ] as const)
+      await addMember(admin, {
+        project_id: projects.a,
+        user_id: id(who),
+        role: "team_leader",
+        active_from,
+        active_until,
+      });
     await member(projects.a, "ani", "inspector", true);
     await member(projects.a, "engineer", "engineer");
     await member(projects.a, "owner", "owner");
@@ -352,6 +368,41 @@ describe("jadwal: transaksi utuh, presisi, hak dan acuan tetap", () => {
       .eq("project_id", projects.a);
     expect(direct.error?.code).toBe("42501");
     expect(await targets(projects.a)).toHaveLength(16);
+  });
+
+  it("get_plan_targets sama dengan tabel untuk tim internal, kosong bagi yang lain", async () => {
+    const p = await plan(projects.a);
+    const expected = targetsToEntries(await targets(projects.a));
+    expect(Object.keys(expected).length).toBeGreaterThan(0);
+    for (const who of ["admin", "tl", "ani", "engineer"]) {
+      const r = await client(who).rpc("get_plan_targets", { p_plan: p.id });
+      expect(r.error, who).toBeNull();
+      expect(targetsToEntries(planTargetRows(r.data)), who).toEqual(expected);
+    }
+    for (const who of ["owner", "tlb", "luar", "lama", "nanti"]) {
+      const r = await client(who).rpc("get_plan_targets", { p_plan: p.id });
+      expect(r.error, who).toBeNull();
+      expect(r.data, who).toEqual({});
+    }
+    // Fungsi melewati RLS tabel, jadi hasilnya harus sama dengan RLS per akun.
+    for (const [who] of people) {
+      const rls = await client(who)
+        .from("plan_targets")
+        .select("work_item_id, week, proportion::text")
+        .eq("plan_id", p.id);
+      expect(rls.error, who).toBeNull();
+      const r = await client(who).rpc("get_plan_targets", { p_plan: p.id });
+      expect(targetsToEntries(planTargetRows(r.data)), who).toEqual(
+        targetsToEntries(rls.data ?? []),
+      );
+    }
+    // Jadwal yang tidak ada tidak dapat dibedakan dari yang tidak berhak.
+    const none = await client("luar").rpc("get_plan_targets", {
+      p_plan: randomUUID(),
+    });
+    expect(none.data).toEqual({});
+    const anon = await anonClient().rpc("get_plan_targets", { p_plan: p.id });
+    expect(anon.error?.code).toBe("42501");
   });
 
   it("revisi usang ditolak; ID operasi ulang tidak menulis dua kali", async () => {

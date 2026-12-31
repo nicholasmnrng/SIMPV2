@@ -1,5 +1,4 @@
-import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
+import { BackLink } from "@/components/app-shell/back-link";
 import { redirect } from "next/navigation";
 import { TaskPanel } from "@/features/reports/components/task-panel";
 import { loadNotifications } from "../load";
@@ -11,14 +10,8 @@ export async function NotificationsView() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link
-          href="/akun"
-          className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          <ChevronLeft aria-hidden className="size-4" />
-          Proyek saya
-        </Link>
-        <h1 className="text-lg font-semibold">Notifikasi</h1>
+        <BackLink href="/akun">Proyek saya</BackLink>
+        <h1 className="text-xl font-semibold tracking-tight">Notifikasi</h1>
       </div>
       {state.kind !== "ok" ? (
         <p role="alert" className="rounded-lg border bg-card px-4 py-5 text-sm">

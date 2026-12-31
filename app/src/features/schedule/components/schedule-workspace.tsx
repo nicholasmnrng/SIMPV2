@@ -635,7 +635,7 @@ function ScheduleEditor({
           type="button"
           data-testid="kesiapan"
           className={cn(
-            "inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium whitespace-nowrap pointer-coarse:min-h-9",
+            "inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium whitespace-nowrap pointer-coarse:min-h-11",
             !editable || ready
               ? "border-success/30 bg-success-soft text-success"
               : blocked
@@ -744,7 +744,7 @@ function ScheduleEditor({
   );
 
   const indicatorBase =
-    "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium pointer-coarse:min-h-10";
+    "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium pointer-coarse:min-h-11";
   const indicators = (
     <>
       {errorCount > 0 ? (

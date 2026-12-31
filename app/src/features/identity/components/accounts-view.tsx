@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/components/app-shell/back-link";
 import { redirect } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { loadAccounts } from "../accounts";
@@ -31,13 +31,8 @@ export async function AccountsView() {
   }
   return (
     <div className="flex flex-col gap-4">
-      <Link
-        href="/akun"
-        className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
-      >
-        ← Proyek saya
-      </Link>
-      <h1 className="text-lg font-semibold">Kelola pengguna</h1>
+      <BackLink href="/akun">Proyek saya</BackLink>
+      <h1 className="text-xl font-semibold tracking-tight">Kelola pengguna</h1>
       <section
         aria-labelledby="judul-akun-baru"
         className="rounded-lg border bg-card"

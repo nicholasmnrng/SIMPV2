@@ -1,7 +1,8 @@
 import { Lock } from "lucide-react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type * as React from "react";
+import { PageNotice } from "@/components/app-shell/page-notice";
+import { ProjectPageHeader } from "@/components/app-shell/project-page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatEventTime } from "@/features/team/history";
 import { formatDateLong } from "@/lib/format";
@@ -21,15 +22,6 @@ import { formatScaled, parseDecimal, PRICE_DP } from "../decimal";
 import { ContractForm } from "./contract-form";
 import { DbRabWorkspace } from "./db-rab-workspace";
 
-function Notice({ title, children }: { title: string; children: string }) {
-  return (
-    <section className="rounded-lg border bg-card px-4 py-5">
-      <h1 className="text-base font-semibold">{title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{children}</p>
-    </section>
-  );
-}
-
 /** Pemberitahuan untuk state selain "ok" (dipakai juga halaman Jadwal). */
 export function stateNotice(
   kind: Exclude<ContractState["kind"], "ok">,
@@ -39,28 +31,28 @@ export function stateNotice(
       redirect("/masuk");
     case "unconfigured":
       return (
-        <Notice title="Layanan belum dikonfigurasi">
+        <PageNotice title="Layanan belum dikonfigurasi">
           Supabase lokal belum disiapkan untuk aplikasi ini.
-        </Notice>
+        </PageNotice>
       );
     case "unavailable":
       return (
-        <Notice title="Data kontrak belum dapat dimuat">
+        <PageNotice title="Data kontrak belum dapat dimuat">
           Belum tersambung ke server. Muat ulang halaman untuk mencoba lagi.
-        </Notice>
+        </PageNotice>
       );
     case "not-found":
       return (
-        <Notice title="Proyek tidak ditemukan">
+        <PageNotice title="Proyek tidak ditemukan">
           Proyek ini tidak ada atau tidak ditugaskan kepada Anda.
-        </Notice>
+        </PageNotice>
       );
     case "forbidden":
       return (
-        <Notice title="Kontrak tidak tersedia">
+        <PageNotice title="Kontrak tidak tersedia">
           Data kontrak dan RAB hanya untuk Administrator dan tim internal
           proyek.
-        </Notice>
+        </PageNotice>
       );
   }
 }
@@ -82,62 +74,65 @@ export function lockedNote(d: ContractData): string {
 export function Header({
   d,
   current,
+  badge,
+  note,
 }: {
-  d: Pick<ContractData, "canEdit"> & {
+  d: Pick<ContractData, "canEdit" | "locked"> & {
     project: Pick<ContractData["project"], "code" | "name">;
     /** null = halaman yang tidak terikat satu versi kontrak. */
     version: Pick<ContractData["version"], "label" | "versionNo"> | null;
   };
   current:
-    "dashboard" | "kontrak" | "rab" | "jadwal" | "cco" | "laporan" | "dokumen";
+    | "dashboard"
+    | "kontrak"
+    | "rab"
+    | "jadwal"
+    | "cco"
+    | "laporan"
+    | "dokumen"
+    | "tim";
+  /** Pengganti lencana hak ubah, misalnya status proyek. */
+  badge?: React.ReactNode;
+  /** Keterangan tambahan setelah kode proyek. */
+  note?: string;
 }) {
   const base = `/akun/proyek/${encodeURIComponent(d.project.code)}`;
-  const tab = (href: string, label: string, active: boolean) => (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={
-        active
-          ? "border-b-2 border-brand px-1 pb-1 text-sm font-semibold"
-          : "px-1 pb-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-      }
-    >
-      {label}
-    </Link>
-  );
+  const showAccess =
+    current === "kontrak" || current === "rab" || current === "jadwal";
+  const tabs = [
+    ["dashboard", "Dashboard"],
+    ["kontrak", "Identitas kontrak"],
+    ["rab", "RAB"],
+    ["jadwal", "Jadwal"],
+    ["cco", "CCO & Addendum"],
+    ["laporan", "Laporan"],
+    ["dokumen", "Dokumen"],
+  ].map(([id, label]) => ({
+    href: `${base}/${id}`,
+    label: label ?? "",
+    active: id === current,
+  }));
+  // Pengelolaan tim hanya untuk Administrator dan Team Leader (UX-03).
+  if (d.canEdit || d.locked)
+    tabs.push({ href: base, label: "Tim proyek", active: current === "tim" });
   return (
-    <header className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold">{d.project.name}</h1>
-        {current === "dashboard" ||
-        current === "laporan" ||
-        current === "dokumen" ||
-        current === "cco" ? null : d.canEdit ? (
+    <ProjectPageHeader
+      name={d.project.name}
+      badge={
+        badge ??
+        (!showAccess ? null : d.canEdit ? (
           <StatusBadge tone="info">Draf • dapat diubah</StatusBadge>
         ) : (
           <StatusBadge tone="neutral" icon={Lock}>
             Hanya baca
           </StatusBadge>
-        )}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {d.project.code}
-        {d.version
-          ? ` • ${d.version.label} (versi ${d.version.versionNo})`
-          : ""}
-      </p>
-      <nav aria-label="Bagian proyek" className="flex flex-wrap gap-4 border-b">
-        {tab("/akun", "← Proyek saya", false)}
-        {tab(`${base}/dashboard`, "Dashboard", current === "dashboard")}
-        {tab(`${base}/kontrak`, "Identitas kontrak", current === "kontrak")}
-        {tab(`${base}/rab`, "RAB", current === "rab")}
-        {tab(`${base}/jadwal`, "Jadwal", current === "jadwal")}
-        {tab(`${base}/cco`, "CCO & Addendum", current === "cco")}
-        {tab(`${base}/laporan`, "Laporan", current === "laporan")}
-        {tab(`${base}/dokumen`, "Dokumen", current === "dokumen")}
-        {tab(base, "Tim proyek", false)}
-      </nav>
-    </header>
+        ))
+      }
+      meta={`${d.project.code}${
+        d.version ? ` • ${d.version.label} (versi ${d.version.versionNo})` : ""
+      }${note ? ` • ${note}` : ""}`}
+      tabs={tabs}
+    />
   );
 }
 
@@ -165,53 +160,55 @@ export async function ContractIdentityView({ code }: { code: string }) {
   return (
     <div className="flex flex-col gap-4">
       <Header d={d} current="kontrak" />
-      <section
-        aria-label="Kelengkapan"
-        className="rounded-lg border bg-card px-4 py-3 text-sm"
-      >
-        <p>
-          Durasi pelaksanaan:{" "}
-          <span className="font-semibold">
-            {days == null ? "—" : `${days} hari kalender`}
-          </span>
-          {days == null
-            ? " (isi tanggal mulai dan selesai)"
-            : " (termasuk hari pertama dan terakhir)"}
-        </p>
-        <p className={missing.length ? "text-warning" : "text-success"}>
-          {missing.length
-            ? `Masih perlu dilengkapi: ${missing.map((f) => IDENTITY_LABEL[f]).join(", ")}. Draf tetap dapat disimpan; proyek baru dapat diaktivasi setelah identitas lengkap.`
-            : "Identitas kontrak lengkap."}
-        </p>
-      </section>
-      <section className="rounded-lg border bg-card px-4 py-3">
-        {d.canEdit ? (
-          <ContractForm
-            projectId={d.project.id}
-            revision={d.identityRevision}
-            operationId={d.operationIds.identity}
-            identity={d.identity}
-          />
-        ) : (
-          <>
-            <p role="note" className="mb-3 text-sm text-muted-foreground">
-              {lockedNote(d)}
-            </p>
-            <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-              {IDENTITY_FIELDS.map((f) => (
-                <div key={f}>
-                  <dt className="text-[13px] text-muted-foreground">
-                    {IDENTITY_LABEL[f]}
-                  </dt>
-                  <dd className="font-medium">
-                    {shownValue(f, d.identity[f])}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        )}
-      </section>
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        <section
+          aria-label="Kelengkapan"
+          className="rounded-lg border bg-card px-4 py-3 text-sm"
+        >
+          <p>
+            Durasi pelaksanaan:{" "}
+            <span className="font-semibold">
+              {days == null ? "—" : `${days} hari kalender`}
+            </span>
+            {days == null
+              ? " (isi tanggal mulai dan selesai)"
+              : " (termasuk hari pertama dan terakhir)"}
+          </p>
+          <p className={missing.length ? "text-warning" : "text-success"}>
+            {missing.length
+              ? `Masih perlu dilengkapi: ${missing.map((f) => IDENTITY_LABEL[f]).join(", ")}. Draf tetap dapat disimpan; proyek baru dapat diaktivasi setelah identitas lengkap.`
+              : "Identitas kontrak lengkap."}
+          </p>
+        </section>
+        <section className="rounded-lg border bg-card px-4 py-3">
+          {d.canEdit ? (
+            <ContractForm
+              projectId={d.project.id}
+              revision={d.identityRevision}
+              operationId={d.operationIds.identity}
+              identity={d.identity}
+            />
+          ) : (
+            <>
+              <p role="note" className="mb-3 text-sm text-muted-foreground">
+                {lockedNote(d)}
+              </p>
+              <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+                {IDENTITY_FIELDS.map((f) => (
+                  <div key={f}>
+                    <dt className="text-[13px] text-muted-foreground">
+                      {IDENTITY_LABEL[f]}
+                    </dt>
+                    <dd className="font-medium">
+                      {shownValue(f, d.identity[f])}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -20,7 +20,7 @@ export function InfoPopover({ subject, children }: InfoPopoverProps) {
     <Popover>
       <PopoverTrigger
         aria-label={`Informasi ${subject}`}
-        className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:size-10"
+        className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:size-11"
       >
         <Info aria-hidden className="size-4" />
       </PopoverTrigger>

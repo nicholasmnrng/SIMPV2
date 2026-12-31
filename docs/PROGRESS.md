@@ -1,12 +1,12 @@
 # Catatan pengerjaan SIMP 2.0
-Status terkini: T13 disetujui pengguna (2027-01-01). T14 dikerjakan. Detail: docs/history/T13.md.
+Status terkini: T14 disetujui pengguna dan di-commit ke master (2027-01-01). Detail: docs/history/T14.md.
 
-- T13: service worker aset publik, pembaruan atas pilihan pengguna, status koneksi, pengaman isian bersama, notifikasi PIC dan Team Leader lintas proyek, isolasi akun antar-tab. Tanpa migrasi.
-- Uji: Vitest 334/334, lint, typecheck, format:check, build lulus; seluruh Playwright lulus (pwa.spec 8/8). Verifikasi tertunda T14/T16 (HP nyata, butuh HTTPS): instalasi, pembaruan, koneksi putus, Owner, kamera dan GPS. Juga tertunda: cetak ke printer dan dari HP.
+- T14: kepala halaman, tautan kembali dan sasaran sentuh seragam untuk semua peran; axe 0 pelanggaran; Jadwal 320 × 50 dari 15 ke ±3 dtk lewat migrasi `20270103000000` (sudah di database demonstrasi, tanpa reset).
+- Uji: Vitest 334/334, lint, typecheck, format:check, build lulus; seluruh Playwright lulus (ui-review.spec 7/7). Verifikasi tertunda T16 (HP nyata, butuh HTTPS): instalasi, pembaruan, koneksi putus, Owner, kamera dan GPS. Juga tertunda: cetak ke printer dan dari HP.
 - Lokal: Supabase SIMP port 553xx; stack lain (543xx) tidak disentuh. `.env.local` diisi dari `npx supabase status -o env`. Tes database memakai stack uji terpisah `simp-v2-uji` (563xx): `npm run test:db` tanpa reset, `npm run test:db:reset` membangun ulang database uji saja. `npm run db:reset` mengosongkan database demonstrasi.
 - Keputusan sementara pengguna: Team Leader menerbitkan rekap bulanan; target dan deviasi "—" dengan keterangan bila bulan berakhir di tengah minggu. Menunggu kantor: K1 mingguan; laporan hari Minggu; K4 (Team Leader mengaktifkan, berlaku surut ditahan, minggu peralihan dibagi eksplisit); K5 contoh Excel CCO. T12: Team Leader penerbit dokumen sementara; selisih nilai kontrak menahan penerbitan (EX-02); pembulatan hanya dari ketentuan kontrak yang dikonfigurasi dan tercatat (konfigurasinya belum dibuat).
-- Keterbatasan: addendum belum dapat menambah kelompok baru; optimasi grid 320 × 58 (T14); pemetaan kolom manual dan .xls; item pending T03 dan T06; masalah terbuka digabung berdasarkan teks dan lokasi.
-- Tindak lanjut: T14 zoom 200%, pembaca layar, RAB ratusan pekerjaan. T15 peringatan tombol Kembali dan formulir biasa, U06–U07 menyeluruh, tinjau K1–K2 dengan kantor. T16 uji HP lewat HTTPS dan `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` tetap.
+- Keterbatasan: addendum belum dapat menambah kelompok baru; seleksi seluruh grid 320 × 58 ±0,35 dtk, menunggu target K6; pemetaan kolom manual dan .xls; item pending T03 dan T06; masalah terbuka digabung berdasarkan teks dan lokasi.
+- Tindak lanjut: uji pembaca layar sungguhan (TalkBack, VoiceOver, NVDA) masih tertunda. T15 peringatan tombol Kembali dan formulir biasa, U06–U07 menyeluruh, tinjau K1–K2 dengan kantor. T16 terapkan migrasi sebelum aplikasi, uji HP lewat HTTPS dan `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` tetap.
 - Keputusan pengguna K2 (2026-12-31): minggu Senin–Minggu; Senin–Sabtu wajib lengkap dan disetujui sebelum minggu disahkan (MG-03), boleh diisi belakangan; hari Minggu opsional; hari libur diisi laporan nihil (LH-09). Bulan mengikuti PG-07.
 - Hambatan: jalankan Vitest dari `C:\` (huruf besar), bukan `c:\`. Uji 320 × 58 dan foto GPS sensitif beban, jalankan sendiri.
-- File kunci: app/src/features/pwa/, app/src/features/notifications/, app/src/features/reports/tasks.ts, app/src/shared/unsaved.ts, app/e2e/pwa.spec.ts. Tahap berikut: T14.
+- File kunci: app/src/components/app-shell/project-page-header.tsx, app/src/features/schedule/plan.ts, app/src/app/globals.css, app/e2e/ui-review.spec.ts. Tahap berikut: T15, menunggu permintaan pengguna.

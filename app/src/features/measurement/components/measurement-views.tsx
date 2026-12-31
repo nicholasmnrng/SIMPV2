@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/app-shell/back-link";
 import {
   ChevronLeft,
   ChevronRight,
@@ -270,11 +271,13 @@ function Days({ d, base }: { d: WeekPage; base: string }) {
           <li key={day.date}>
             <Link
               href={`${base}/${day.date}`}
-              aria-label={`Laporan ${formatDateWeekday(day.date)}`}
               className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1 text-sm hover:underline"
             >
-              {formatDateWeekday(day.date).split(",")[0]},{" "}
-              {formatDateShort(day.date)}
+              <span>
+                <span className="sr-only">Laporan </span>
+                {formatDateWeekday(day.date).split(",")[0]},{" "}
+                {formatDateShort(day.date)}
+              </span>
               {!day.required && day.status === "belum-dibuat" ? (
                 <span className="text-[13px] text-muted-foreground">
                   Opsional
@@ -417,13 +420,9 @@ export async function WeekView({
     <div className="flex flex-col gap-4">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <Link
-            href={viewingOld ? href : `${base}/mingguan`}
-            className={linkClass}
-          >
-            <ChevronLeft aria-hidden className="size-4" />
+          <BackLink href={viewingOld ? href : `${base}/mingguan`}>
             {viewingOld ? "Versi terbaru" : "Laporan mingguan"}
-          </Link>
+          </BackLink>
           <nav aria-label="Pindah minggu" className="flex gap-4">
             {neighbour(weekNo - 1, "Minggu", true)}
             {neighbour(weekNo + 1, "Minggu", false)}
@@ -453,7 +452,7 @@ export async function WeekView({
             {shown.measuredBy ?? "—"}.{" "}
             <Link
               href={`${href}/rekap${shown.inUse ? "" : `?versi=${shown.versionNo}`}`}
-              className="font-medium text-primary underline underline-offset-4"
+              className="font-medium text-primary underline underline-offset-4 pointer-coarse:py-3.5"
             >
               Buka rekap minggu
             </Link>

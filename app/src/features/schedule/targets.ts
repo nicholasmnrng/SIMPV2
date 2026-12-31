@@ -47,6 +47,21 @@ export function scheduleToTargets(schedule: Schedule): DbTargets {
   return out;
 }
 
+/** Hasil get_plan_targets {pekerjaan: {minggu: proporsi}} → baris target. */
+export function planTargetRows(
+  data: unknown,
+): { work_item_id: string; week: number; proportion: string }[] {
+  const entries = (v: unknown): [string, unknown][] =>
+    typeof v === "object" && v !== null ? Object.entries(v) : [];
+  return entries(data).flatMap(([work_item_id, weeks]) =>
+    entries(weeks).flatMap(([week, proportion]) =>
+      typeof proportion === "string"
+        ? [{ work_item_id, week: Number(week), proportion }]
+        : [],
+    ),
+  );
+}
+
 /** Baris plan_targets → isian tersimpan format engine (deserializeSchedule). */
 export function targetsToEntries(
   rows: readonly { work_item_id: string; week: number; proportion: string }[],

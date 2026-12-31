@@ -737,6 +737,8 @@ export function RabEditor({
         {desktop ? (
           <div
             data-rab-scroller
+            // Tanpa isian, tabel tetap dapat digulir dengan keyboard.
+            tabIndex={editable ? undefined : 0}
             className={cn(
               "overflow-auto overscroll-contain",
               full ? "min-h-0 flex-1" : "max-h-[max(26rem,calc(100dvh-15rem))]",

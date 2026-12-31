@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/app-shell/back-link";
 import {
   ChevronLeft,
   ChevronRight,
@@ -97,13 +98,15 @@ export async function ReportMonthView({
                 <Link
                   href={`${base}?bulan=${d.previousMonth}`}
                   className={navClass}
-                  aria-label={`Bulan ${monthLabel(d.previousMonth)}`}
                 >
                   <ChevronLeft aria-hidden className="size-4" />
-                  Sebelumnya
+                  <span className="max-sm:sr-only">Sebelumnya</span>
+                  <span className="sr-only">
+                    , {monthLabel(d.previousMonth)}
+                  </span>
                 </Link>
               ) : (
-                <span className="w-24" />
+                <span className="w-8 sm:w-24" />
               )}
               <h2 id="judul-bulan" className="py-3 text-base font-semibold">
                 {monthLabel(d.month)}
@@ -112,13 +115,13 @@ export async function ReportMonthView({
                 <Link
                   href={`${base}?bulan=${d.nextMonth}`}
                   className={navClass}
-                  aria-label={`Bulan ${monthLabel(d.nextMonth)}`}
                 >
-                  Berikutnya
+                  <span className="max-sm:sr-only">Berikutnya</span>
+                  <span className="sr-only">, {monthLabel(d.nextMonth)}</span>
                   <ChevronRight aria-hidden className="size-4" />
                 </Link>
               ) : (
-                <span className="w-24" />
+                <span className="w-8 sm:w-24" />
               )}
             </div>
             <ul className="divide-y" aria-label="Laporan harian">
@@ -393,7 +396,7 @@ export async function ReportDayView({
   if (!s)
     return (
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 py-12 text-center">
-        <h1 className="text-lg font-semibold">
+        <h1 className="text-xl font-semibold tracking-tight">
           {versionNo === undefined
             ? `Laporan ${formatDateWeekday(d.date)} belum dibuat`
             : "Versi laporan ini tidak ditemukan"}
@@ -437,13 +440,9 @@ export async function ReportDayView({
   if (version && (d.viewingOld || !d.access.canWrite || !isEditable(report)))
     return (
       <div className="mx-auto w-full max-w-3xl">
-        <Link
-          href={d.viewingOld ? dayHref : backHref}
-          className={cn(navClass, "-ml-2")}
-        >
-          <ChevronLeft aria-hidden className="size-4" />
+        <BackLink href={d.viewingOld ? dayHref : backHref}>
           {d.viewingOld ? "Versi terbaru" : "Laporan harian"}
-        </Link>
+        </BackLink>
         <div className="mb-4 flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight">

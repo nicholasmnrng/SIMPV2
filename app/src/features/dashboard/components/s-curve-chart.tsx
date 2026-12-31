@@ -221,7 +221,7 @@ export function SCurveChart({
               aria-pressed={view === v.id}
               onClick={() => setView(v.id)}
               className={cn(
-                "min-h-8 rounded-[5px] px-3 text-sm font-medium text-muted-foreground transition-colors pointer-coarse:min-h-10",
+                "min-h-8 rounded-[5px] px-3 text-sm font-medium text-muted-foreground transition-colors pointer-coarse:min-h-11",
                 view === v.id
                   ? "bg-card text-foreground shadow-xs"
                   : "hover:text-foreground",
@@ -247,7 +247,7 @@ export function SCurveChart({
                 aria-pressed={!hidden.has(s.id)}
                 onClick={() => toggle(s.id)}
                 className={cn(
-                  "inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-[13px] sm:gap-2 sm:px-2 sm:text-sm transition-colors hover:bg-accent pointer-coarse:min-h-10",
+                  "inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-[13px] sm:gap-2 sm:px-2 sm:text-sm transition-colors hover:bg-accent pointer-coarse:min-h-11",
                   hidden.has(s.id) &&
                     "text-muted-foreground line-through decoration-1",
                 )}

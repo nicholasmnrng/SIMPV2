@@ -587,7 +587,7 @@ export function ScheduleGrid(props: Props) {
                 scope="col"
                 className={cn(
                   "sticky top-[60px] z-20 h-6 border-b border-l bg-[#eef2f6] px-1 text-center text-[11px] font-normal whitespace-nowrap",
-                  w.n === currentWeek && "text-brand font-semibold",
+                  w.n === currentWeek && "font-semibold text-foreground",
                 )}
                 title={
                   w.partial ? `${w.days} hari (minggu parsial)` : undefined

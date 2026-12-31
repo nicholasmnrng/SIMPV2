@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  ArrowLeft,
-  CircleAlert,
-  CircleCheck,
-  History,
-  Hourglass,
-} from "lucide-react";
-import Link from "next/link";
+import { BackLink } from "@/components/app-shell/back-link";
+import { CircleAlert, CircleCheck, History, Hourglass } from "lucide-react";
 import type * as React from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -226,10 +220,14 @@ export function ReportFormView({
       : "Belum dipilih",
     kegiatan: showActivities
       ? `${report.activities.length} pekerjaan • ${photoCount} foto`
-      : "Tidak perlu diisi",
+      : report.condition
+        ? "Tidak perlu diisi"
+        : "Menunggu kondisi kegiatan",
     tenaga: working
       ? `Total ${totals.total} orang${report.workStart ? ` • ${report.workStart}–${report.workEnd || "?"}` : ""}`
-      : "Tidak perlu diisi",
+      : report.condition
+        ? "Tidak perlu diisi"
+        : "Menunggu kondisi kegiatan",
     cuaca:
       (["pagi", "siang", "sore"] as const)
         .filter((p) => report.weather[p].condition)
@@ -252,13 +250,7 @@ export function ReportFormView({
 
   const header = (
     <div className="mb-4 flex flex-col gap-1">
-      <Link
-        href={backHref}
-        className="-ml-2 inline-flex min-h-11 w-fit items-center gap-1 px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft aria-hidden className="size-4" />
-        {backLabel}
-      </Link>
+      <BackLink href={backHref}>{backLabel}</BackLink>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold tracking-tight">
           Laporan {report.number}
@@ -448,7 +440,9 @@ export function ReportFormView({
                     />
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      Tidak perlu diisi karena hari ini tanpa kegiatan.
+                      {report.condition
+                        ? "Tidak perlu diisi karena hari ini tanpa kegiatan."
+                        : "Pilih kondisi kegiatan dahulu."}
                     </p>
                   )
                 ) : s === "tenaga" ? (
@@ -461,7 +455,9 @@ export function ReportFormView({
                     />
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      Tidak perlu diisi karena hari ini tanpa kegiatan.
+                      {report.condition
+                        ? "Tidak perlu diisi karena hari ini tanpa kegiatan."
+                        : "Pilih kondisi kegiatan dahulu."}
                     </p>
                   )
                 ) : s === "cuaca" ? (

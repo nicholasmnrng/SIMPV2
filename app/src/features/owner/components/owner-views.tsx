@@ -1,4 +1,6 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { BackLink } from "@/components/app-shell/back-link";
+import { ProjectPageHeader } from "@/components/app-shell/project-page-header";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 import { InfoPopover } from "@/components/ui/info-popover";
@@ -13,7 +15,6 @@ import { ReportStatusBadge } from "@/features/inspector/components/report-status
 import { ReportTabs } from "@/features/measurement/components/report-tabs";
 import { stateNotice } from "@/features/rab/components/contract-views";
 import { formatDateWeekday } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import {
   loadOfficialProject,
   loadOwnerDashboard,
@@ -38,30 +39,27 @@ export function OwnerHeader({
   current: "dashboard" | "laporan" | "dokumen";
 }) {
   const base = ownerBase(project);
-  const tab = (href: string, label: string, active: boolean) => (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "px-1 pb-1 text-sm",
-        active
-          ? "border-b-2 border-brand font-semibold"
-          : "font-medium text-primary underline-offset-4 hover:underline",
-      )}
-    >
-      {label}
-    </Link>
-  );
   return (
-    <header className="flex flex-col gap-2">
-      <h1 className="text-lg font-semibold">{project.name}</h1>
-      <nav aria-label="Bagian proyek" className="flex flex-wrap gap-4 border-b">
-        {tab("/akun", "← Proyek saya", false)}
-        {tab(`${base}/dashboard`, "Ringkasan resmi", current === "dashboard")}
-        {tab(`${base}/laporan`, "Laporan", current === "laporan")}
-        {tab(`${base}/dokumen`, "Dokumen", current === "dokumen")}
-      </nav>
-    </header>
+    <ProjectPageHeader
+      name={project.name}
+      tabs={[
+        {
+          href: `${base}/dashboard`,
+          label: "Ringkasan resmi",
+          active: current === "dashboard",
+        },
+        {
+          href: `${base}/laporan`,
+          label: "Laporan",
+          active: current === "laporan",
+        },
+        {
+          href: `${base}/dokumen`,
+          label: "Dokumen",
+          active: current === "dokumen",
+        },
+      ]}
+    />
   );
 }
 
@@ -213,10 +211,7 @@ export async function OwnerDayView({
   const { project, report, context } = state.data;
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <Link href={`${ownerBase(project)}/laporan`} className={linkClass}>
-        <ChevronLeft aria-hidden className="size-4" />
-        Laporan harian
-      </Link>
+      <BackLink href={`${ownerBase(project)}/laporan`}>Laporan harian</BackLink>
       <div className="mb-4 flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold tracking-tight">

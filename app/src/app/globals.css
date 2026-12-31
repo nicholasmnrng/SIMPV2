@@ -161,3 +161,27 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * Layar sentuh: isian minimal 44 px dan teks 16 px (mencegah iOS memperbesar
+ * halaman saat isian dibuka). Sel tabel kerja tetap ringkas.
+ */
+@media (pointer: coarse) {
+  :is(input, select, textarea):not(
+    [type="checkbox"],
+    [type="radio"],
+    table *,
+    [role="listbox"] *
+  ) {
+    font-size: 1rem;
+  }
+  :is(input, select):not(
+    [type="checkbox"],
+    [type="radio"],
+    [cmdk-input],
+    .sr-only,
+    table *
+  ) {
+    min-height: 2.75rem;
+  }
+}

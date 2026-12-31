@@ -146,7 +146,7 @@ export function PicForm({
         )}
       </Field>
       {hasPic ? (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="keepPrevious"

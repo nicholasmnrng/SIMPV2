@@ -52,7 +52,7 @@ export function ModeSwitch({
           tabIndex={mode === o.id ? 0 : -1}
           onClick={() => onChange(o.id)}
           className={cn(
-            "min-h-8 rounded-[5px] px-2.5 text-[13px] font-medium whitespace-nowrap pointer-coarse:min-h-10",
+            "min-h-8 rounded-[5px] px-2.5 text-[13px] font-medium whitespace-nowrap pointer-coarse:min-h-11",
             mode === o.id
               ? "bg-card text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",

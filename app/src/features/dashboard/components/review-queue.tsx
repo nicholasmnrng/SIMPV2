@@ -102,7 +102,7 @@ export function ReviewQueue({
                     {href ? (
                       <Link
                         href={href}
-                        className="underline-offset-4 hover:text-primary hover:underline"
+                        className="underline-offset-4 hover:text-primary hover:underline pointer-coarse:py-3.5"
                       >
                         {title}
                       </Link>

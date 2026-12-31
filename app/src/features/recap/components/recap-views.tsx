@@ -1,5 +1,5 @@
+import { BackLink } from "@/components/app-shell/back-link";
 import {
-  ChevronLeft,
   ChevronRight,
   CircleCheck,
   FilePen,
@@ -21,6 +21,7 @@ import {
   ownerBase,
 } from "@/features/owner/components/owner-views";
 import type { OfficialState } from "@/features/owner/official-data";
+import { canManageTeam } from "@/features/team/team";
 import { Header, stateNotice } from "@/features/rab/components/contract-views";
 import { formatWeekRangeLong } from "@/features/schedule/calendar";
 import { formatEventTime } from "@/features/team/history";
@@ -53,11 +54,16 @@ const rowClass =
 const baseOf = (index: RecapIndex) =>
   `${ownerBase(index.official.project)}/laporan`;
 
-function ProjectHead({ index }: { index: RecapIndex }) {
+async function ProjectHead({ index }: { index: RecapIndex }) {
   const { project, current } = index.official;
   return index.internal ? (
     <Header
-      d={{ project, version: current, canEdit: false }}
+      d={{
+        project,
+        version: current,
+        canEdit: false,
+        locked: await canManageTeam(project.id),
+      }}
       current="laporan"
     />
   ) : (
@@ -271,10 +277,7 @@ function Title({
 }) {
   return (
     <div>
-      <Link href={back} className={linkClass}>
-        <ChevronLeft aria-hidden className="size-4" />
-        {backLabel}
-      </Link>
+      <BackLink href={back}>{backLabel}</BackLink>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {badge}
