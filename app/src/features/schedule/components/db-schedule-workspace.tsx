@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { RabContract, RabProject, RabRow } from "@/features/rab/types";
 import { useHydrated } from "@/features/reports/store";
+import { actionFailure } from "@/shared/action-error";
 import { saveScheduleDraft } from "../actions";
 import type { ScheduleEntries } from "../engine";
 import { contractCalendarInput, scheduleToTargets } from "../targets";
@@ -169,11 +170,13 @@ export function DbScheduleWorkspace(props: DbScheduleProps) {
               return { ok: true, message };
             }
             return { ok: false, message: res.message };
-          } catch {
+          } catch (e) {
             return {
               ok: false,
-              message:
+              message: actionFailure(
+                e,
                 "Belum tersambung ke server. Isian tetap di tabel; coba lagi.",
+              ),
             };
           }
         },

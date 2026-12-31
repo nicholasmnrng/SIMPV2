@@ -39,6 +39,7 @@ import { SimulatedCcoWorkspace } from "@/features/cco/components/cco-workspace";
 import { ScheduleWorkspace } from "@/features/schedule/components/schedule-workspace";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
+import { registerUnsaved } from "@/shared/unsaved";
 import {
   ancestorIds,
   codePaths,
@@ -74,6 +75,10 @@ const TABS: { id: Tab; label: string; icon: typeof Lock }[] = [
 
 /** Perubahan belum disimpan per proyek (memori sesi), agar berganti proyek tidak mencampur atau menghilangkan data. */
 const pendingEdits = new Map<string, RabRow[]>();
+registerUnsaved({
+  isDirty: () => pendingEdits.size > 0,
+  survivesNavigation: true,
+});
 
 /** Buang perubahan belum disimpan (mis. setelah impor mengganti RAB tersimpan). */
 export function discardPendingRab(slug: string): void {
@@ -296,6 +301,11 @@ export function RabEditor({
     () => JSON.stringify(rows) !== JSON.stringify(saved),
     [rows, saved],
   );
+
+  // Isian yang sudah kembali sama dengan data tersimpan tidak perlu dijaga.
+  useEffect(() => {
+    if (!dirty) pendingEdits.delete(slug);
+  }, [dirty, slug]);
 
   useEffect(() => {
     if (!dirty) return;

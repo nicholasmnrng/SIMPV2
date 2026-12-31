@@ -19,6 +19,7 @@ import type {
   ItemContext,
   ReportContext,
 } from "./types";
+import { loadTasks, type ReportTask } from "./tasks";
 import { currentVersion, type ReportVersion } from "./versions";
 
 type Supabase = NonNullable<
@@ -485,13 +486,6 @@ export interface ReportDay {
   optional: boolean;
 }
 
-/** LH-12: satu pekerjaan yang menunggu tindakan pengguna ini. */
-export interface ReportTask {
-  date: string;
-  kind: "belum-diisi" | "draf" | "perlu-revisi" | "menunggu-persetujuan";
-  reason: string | null;
-}
-
 export interface ReportMonth {
   contract: ContractData;
   today: string;
@@ -517,65 +511,6 @@ const REVISION_STATE: Record<DailyStatus, string> = {
   "menunggu-persetujuan": "menunggu persetujuan",
   disetujui: "",
 };
-
-/**
- * LH-12 • Yang perlu ditindaklanjuti pengguna ini di seluruh masa pelaksanaan.
- * Dibaca dari status laporan, sehingga hilang sendiri setelah ditangani.
- */
-async function loadTasks(
-  supabase: Supabase,
-  projectId: string,
-  access: ReportAccess,
-  from: string,
-  to: string,
-): Promise<ReportTask[] | null> {
-  const decides = access.isTeamLeader || access.isEngineer;
-  if (!access.isKeeper && !decides) return [];
-  const [open, filled] = await Promise.all([
-    supabase
-      .from("daily_revisions")
-      .select(
-        "status, revision_reason, report:daily_reports!daily_revisions_report_id_project_id_fkey(report_date)",
-      )
-      .eq("project_id", projectId)
-      .neq("status", "disetujui")
-      .is("closed_as", null),
-    supabase
-      .from("daily_reports")
-      .select("report_date")
-      .eq("project_id", projectId),
-  ]);
-  if (open.error || filled.error) {
-    console.error("report.tasks", open.error?.code, filled.error?.code);
-    return null;
-  }
-  const tasks: ReportTask[] = [];
-  for (const r of open.data) {
-    if (r.status === "disetujui") continue;
-    const waiting = r.status === "menunggu-persetujuan";
-    if (waiting ? decides : access.isKeeper)
-      tasks.push({
-        date: r.report.report_date,
-        kind: r.status,
-        reason: waiting ? null : r.revision_reason,
-      });
-  }
-  if (access.isKeeper && !access.isTeamLeader) {
-    const have = new Set(filled.data.map((r) => r.report_date));
-    for (let d = from; d <= to; d = addDays(d, 1))
-      if (isRequiredDay(d) && !have.has(d))
-        tasks.push({ date: d, kind: "belum-diisi", reason: null });
-  }
-  const order = {
-    "perlu-revisi": 0,
-    "menunggu-persetujuan": 1,
-    draf: 2,
-    "belum-diisi": 3,
-  };
-  return tasks.sort(
-    (a, b) => order[a.kind] - order[b.kind] || a.date.localeCompare(b.date),
-  );
-}
 
 /** Daftar laporan satu bulan, termasuk tanggal yang belum diisi. */
 export async function loadReportMonth(
@@ -659,7 +594,16 @@ export async function loadReportMonth(
   }
   const tasks =
     started && contract.project.status === "aktif"
-      ? await loadTasks(supabase, contract.project.id, who.access, start, last)
+      ? await loadTasks(
+          supabase,
+          contract.project.id,
+          {
+            toFill: who.access.isKeeper && !who.access.isTeamLeader,
+            toRevise: who.access.isKeeper,
+            toApprove: who.access.isTeamLeader || who.access.isEngineer,
+          },
+          { from: start, to: last },
+        )
       : [];
   if (!tasks) return { kind: "unavailable" };
   return {

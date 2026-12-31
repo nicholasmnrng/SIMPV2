@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { Suspense } from "react";
+import { AppStatus } from "@/features/pwa/app-status";
 import "./globals.css";
 
 // Inter 4 (OFL-1.1) disimpan lokal di src/app/fonts; build tidak mengunduh font.
@@ -30,7 +32,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="id" className={`${inter.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <Suspense>
+          <AppStatus />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }

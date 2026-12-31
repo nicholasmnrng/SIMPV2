@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   BASIS_UNAVAILABLE,
   basisNote,
@@ -16,6 +16,8 @@ import {
 import { contractCalendarInput } from "@/features/schedule/targets";
 import { useHydrated } from "@/lib/use-hydrated";
 import { newUuid } from "@/lib/uuid";
+import { actionFailure } from "@/shared/action-error";
+import { useUnsavedGuard } from "@/shared/unsaved";
 import {
   activateChange,
   type ChangeResult,
@@ -130,12 +132,7 @@ export function DbCcoWorkspace(props: DbCcoProps) {
   };
 
   const dirty = Object.values(locals).some((l) => l.dirty);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsavedGuard(dirty);
 
   const project = useMemo<RabProject>(
     () => ({
@@ -420,7 +417,10 @@ export function DbCcoWorkspace(props: DbCcoProps) {
                 message:
                   e instanceof ChangeError
                     ? e.message
-                    : "Belum tersambung ke server. Isian tetap di tabel; coba lagi.",
+                    : actionFailure(
+                        e,
+                        "Belum tersambung ke server. Isian tetap di tabel; coba lagi.",
+                      ),
               };
             }
           },

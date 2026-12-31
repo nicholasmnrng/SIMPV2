@@ -5,6 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "SIMP 2.0 • Monitoring Proyek",
     short_name: "SIMP 2.0",
     description: "Monitoring progres proyek konstruksi",
+    id: "/",
     lang: "id",
     start_url: "/",
     scope: "/",

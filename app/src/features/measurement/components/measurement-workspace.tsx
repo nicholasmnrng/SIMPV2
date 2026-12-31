@@ -1,12 +1,14 @@
 "use client";
 
 import { FileText, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, FormMessage, textareaClass } from "@/components/ui/form-field";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
 import { newUuid } from "@/lib/uuid";
+import { actionFailure } from "@/shared/action-error";
+import { useUnsavedGuard } from "@/shared/unsaved";
 import {
   approveMeasurement,
   type MeasurementResult,
@@ -75,12 +77,7 @@ export function MeasurementWorkspace(props: Props) {
   // Rekap harian berubah sejak draf disimpan: simpan ulang sebelum disahkan.
   const drift = items.some((i) => (stored[i.id]?.daily ?? 0n) !== i.daily);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsavedGuard(dirty);
 
   const monthNos = months.map((m) => m.no);
   const checks = new Map(
@@ -138,8 +135,8 @@ export function MeasurementWorkspace(props: Props) {
         revisionReason: reason ?? "",
         items: toPayload(items, rows, monthNos, contracts),
       });
-    } catch {
-      setNotice({ status: "error", message: OFFLINE });
+    } catch (e) {
+      setNotice({ status: "error", message: actionFailure(e, OFFLINE) });
       return null;
     }
     if (res.status === "error") {
@@ -160,8 +157,8 @@ export function MeasurementWorkspace(props: Props) {
     setNotice(null);
     try {
       await task();
-    } catch {
-      setNotice({ status: "error", message: OFFLINE });
+    } catch (e) {
+      setNotice({ status: "error", message: actionFailure(e, OFFLINE) });
     } finally {
       setBusy(null);
     }

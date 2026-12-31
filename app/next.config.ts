@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+// Penanda build untuk service worker. Disimpan di environment agar semua proses
+// build memakai nilai yang sama.
+process.env.NEXT_PUBLIC_BUILD_ID ??= Date.now().toString(36);
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,

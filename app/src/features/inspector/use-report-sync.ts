@@ -24,6 +24,9 @@ import type {
   ReportPhoto,
 } from "@/features/reports/types";
 import { isEditable } from "@/features/reports/workflow";
+import { notificationsChanged } from "@/features/notifications/signal";
+import { actionFailure } from "@/shared/action-error";
+import { registerUnsaved } from "@/shared/unsaved";
 import type { ActivityHandlers } from "./components/activities-section";
 import type { ReportPatch } from "./components/report-form-view";
 import { locatePhoto } from "./photo-location";
@@ -74,6 +77,8 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
     new Map<string, { file: File; location: Promise<PhotoLocation | null> }>(),
   );
   const uploading = useRef(0);
+  /** Penyimpanan terakhir tidak sampai ke server; dicoba lagi berkala. */
+  const unsent = useRef(false);
   const operation = useRef<string | null>(null);
 
   const show = useCallback((r: DailyReport) => {
@@ -170,6 +175,7 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
     let res;
     try {
       res = await saveDailyReport({
+        userId: target.userId,
         revisionId: base.current.revisionId,
         ...c,
         upserts: c.upserts.map((u) => ({
@@ -177,10 +183,12 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
           workItemId: target.itemIds[u.itemCode],
         })),
       });
-    } catch {
-      setSave({ kind: "error", message: OFFLINE });
+    } catch (e) {
+      unsent.current = true;
+      setSave({ kind: "error", message: actionFailure(e, OFFLINE) });
       return false;
     }
+    unsent.current = false;
     if (res.status === "error") {
       setSave({ kind: "error", message: res.message });
       return false;
@@ -295,8 +303,21 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
         uploading.current > 0
       );
     };
+    /** Foto yang gagal terkirim hanya ada di halaman ini. */
+    const photoLeft = () =>
+      isEditable(local.current) &&
+      local.current.activities.some((a) =>
+        a.photos.some((p) => files.current.has(p.id)),
+      );
+    const unsaved = () => dirty() || photoLeft();
     const warn = (e: BeforeUnloadEvent) => {
-      if (dirty()) e.preventDefault();
+      if (unsaved()) e.preventDefault();
+    };
+    const unregister = registerUnsaved({ isDirty: unsaved, save: flush });
+    const tick = () => {
+      if (unsent.current && !timer.current && !running.current && dirty())
+        void flush();
+      else refreshIdle();
     };
     const refreshIdle = () => {
       if (
@@ -311,11 +332,12 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
     const online = () => {
       if (dirty()) void flush();
     };
-    const poll = setInterval(refreshIdle, POLL_MS);
+    const poll = setInterval(tick, POLL_MS);
     window.addEventListener("beforeunload", warn);
     window.addEventListener("focus", refreshIdle);
     window.addEventListener("online", online);
     return () => {
+      unregister();
       clearInterval(poll);
       window.removeEventListener("beforeunload", warn);
       window.removeEventListener("focus", refreshIdle);
@@ -376,6 +398,7 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
           await flush();
           if (base.current.report.activities.some((a) => a.id === actId)) {
             const data = new FormData();
+            data.set("userId", target.userId);
             data.set("projectId", target.projectId);
             data.set("contributionId", actId);
             data.set("photoId", photoId);
@@ -426,7 +449,7 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
       // Keterangan yang diisi, atau foto yang dihapus, selama mengunggah.
       if (hasChanges(changes())) void flush();
     },
-    [changes, flush, patchPhoto, target.projectId],
+    [changes, flush, patchPhoto, target.projectId, target.userId],
   );
 
   const handlers: ActivityHandlers = {
@@ -515,6 +538,7 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
       // Percobaan ulang setelah koneksi putus memakai ID operasi yang sama.
       operation.current ??= newUuid();
       const res = await submitDailyReport({
+        userId: target.userId,
         revisionId: b.revisionId,
         recapVersion: b.recapVersion,
         seen: Object.fromEntries(
@@ -524,10 +548,16 @@ export function useReportSync(initial: ReportSnapshot, target: SyncTarget) {
       });
       operation.current = null;
       if (res.status === "error") setNotice(res.message);
+      else notificationsChanged();
       await pull();
       if (res.status === "ok") window.scrollTo({ top: 0 });
-    } catch {
-      setNotice("Laporan belum terkirim. Periksa koneksi, lalu coba lagi.");
+    } catch (e) {
+      setNotice(
+        actionFailure(
+          e,
+          "Laporan belum terkirim. Periksa koneksi, lalu coba lagi.",
+        ),
+      );
     } finally {
       setSubmitting(false);
     }

@@ -44,6 +44,22 @@ export type SimpleResult = {
   stale?: boolean;
 };
 
+const SWITCHED =
+  "Akun di perangkat ini sudah berganti. Masuk kembali dengan akun semula untuk menyimpan isian ini.";
+
+/**
+ * Isian milik akun yang membuka halaman. Bila akun diganti lewat tab lain, isian
+ * itu tidak boleh tercatat atas nama akun baru. null = akun sesuai.
+ */
+async function accountProblem(
+  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
+  owner: unknown,
+): Promise<string | null> {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return "Sesi berakhir. Masuk kembali.";
+  return data.user.id === owner ? null : SWITCHED;
+}
+
 const get = (v: unknown, k: string): unknown =>
   typeof v === "object" && v !== null ? Reflect.get(v, k) : undefined;
 const list = (v: unknown): unknown[] =>
@@ -110,9 +126,8 @@ export async function saveDailyReport(input: unknown): Promise<SaveResult> {
   if (!isUuid(revision)) return { status: "error", message: RELOAD };
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { status: "error", message: UNCONFIGURED };
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user)
-    return { status: "error", message: "Sesi berakhir. Masuk kembali." };
+  const problem = await accountProblem(supabase, get(input, "userId"));
+  if (problem) return { status: "error", message: problem };
 
   const contributions: Record<string, PieceResult> = {};
   const photos: Record<string, PieceResult> = {};
@@ -254,6 +269,8 @@ export async function uploadReportPhoto(data: FormData): Promise<SimpleResult> {
     return { status: "error", message: "Berkas ini bukan foto JPEG." };
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { status: "error", message: UNCONFIGURED };
+  const problem = await accountProblem(supabase, data.get("userId"));
+  if (problem) return { status: "error", message: problem };
 
   const path = `${project}/${contribution}/${id}.jpg`.toLowerCase();
   const up = await supabase.storage
@@ -286,6 +303,8 @@ export async function submitDailyReport(input: unknown): Promise<SimpleResult> {
     return { status: "error", message: RELOAD };
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { status: "error", message: UNCONFIGURED };
+  const problem = await accountProblem(supabase, get(input, "userId"));
+  if (problem) return { status: "error", message: problem };
   const { error } = await supabase.rpc("submit_daily_report", {
     p_revision: revision,
     p_expected_recap: int(get(input, "recapVersion")),

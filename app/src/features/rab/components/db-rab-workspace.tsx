@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useHydrated } from "@/features/reports/store";
+import { actionFailure } from "@/shared/action-error";
 import { saveRabRows } from "../actions";
 import type { RabContract, RabProject, RabRow } from "../types";
 import { ExcelImportDialog } from "./excel-import-dialog";
@@ -85,11 +86,13 @@ export function DbRabWorkspace(props: DbRabProps) {
               return { ok: true, message: `Draf RAB tersimpan pukul ${at}.` };
             }
             return { ok: false, message: res.message };
-          } catch {
+          } catch (e) {
             return {
               ok: false,
-              message:
+              message: actionFailure(
+                e,
                 "Belum tersambung ke server. Isian tetap di tabel; coba lagi.",
+              ),
             };
           }
         },

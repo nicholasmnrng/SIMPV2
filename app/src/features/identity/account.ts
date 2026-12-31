@@ -10,6 +10,8 @@ export interface AccountProject {
   code: string;
   name: string;
   status: ProjectStatus;
+  /** Tanggal hari ini menurut zona proyek. */
+  today: string;
   /** Peran aktif pengguna hari ini (zona proyek). Kosong untuk Administrator tanpa penugasan. */
   roles: { role: ProjectRole; isPic: boolean }[];
 }
@@ -76,6 +78,7 @@ export async function loadAccount(): Promise<AccountState> {
           code: p.code,
           name: p.name,
           status: p.status,
+          today,
           roles: p.project_members
             .filter((m) => m.user_id === user.id && isActiveOn(m, today))
             .map((m) => ({ role: m.role, isPic: m.is_pic })),

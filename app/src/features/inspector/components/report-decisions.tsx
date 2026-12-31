@@ -15,6 +15,8 @@ import {
   decideDailyReport,
   type ReportDecision,
 } from "@/features/reports/daily-actions";
+import { notificationsChanged } from "@/features/notifications/signal";
+import { actionFailure } from "@/shared/action-error";
 import type { FormState } from "@/shared/form-state";
 import { newUuid } from "../photo-utils";
 
@@ -33,9 +35,10 @@ function useDecision() {
       const res = await decideDailyReport(decision, operation.current);
       operation.current = null;
       if (res.status === "error") setError(res.message);
+      else notificationsChanged();
       return res.status === "ok";
-    } catch {
-      setError(OFFLINE);
+    } catch (e) {
+      setError(actionFailure(e, OFFLINE));
       return false;
     } finally {
       setPending(false);

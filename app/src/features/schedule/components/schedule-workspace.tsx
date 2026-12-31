@@ -42,6 +42,7 @@ import { ancestorIds, codePaths, visibleRows } from "@/features/rab/calc";
 import type { RabProject, RabRow } from "@/features/rab/types";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
+import { useUnsavedGuard } from "@/shared/unsaved";
 import {
   buildCalendar,
   type CalendarInput,
@@ -321,12 +322,8 @@ function ScheduleEditor({
   const needsSave = dirty || syncPending;
   const blocked = summary.errorCount > 0;
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // Prototipe simulasi hanya menjaga pemuatan ulang, bukan perpindahan halaman.
+  useUnsavedGuard(dirty, persistence !== undefined);
 
   useEffect(() => {
     if (!full) return;

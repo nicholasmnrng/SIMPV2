@@ -2,9 +2,9 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Header, stateNotice } from "@/features/rab/components/contract-views";
 import { loadReportMonth, type ReportMonth } from "@/features/reports/daily";
+import { TaskPanel } from "@/features/reports/components/task-panel";
 import { formatDateWeekday } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Tasks } from "./db-report-views";
 import { OpenReportForm } from "./open-report-form";
 import { ReportStatusBadge } from "./report-status";
 
@@ -78,7 +78,10 @@ export async function InspectorDashboard({ code }: { code: string }) {
             </Link>
           )}
         </section>
-        <Tasks tasks={d.tasks.filter((t) => t.date !== d.today)} base={base} />
+        <TaskPanel
+          tasks={d.tasks.filter((t) => t.date !== d.today)}
+          base={base}
+        />
         <Link
           href={base}
           className="inline-flex min-h-11 items-center self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
