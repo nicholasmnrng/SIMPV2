@@ -1296,6 +1296,105 @@ export type Database = {
           },
         ];
       };
+      monthly_recap_sources: {
+        Row: {
+          approval_id: string;
+          project_id: string;
+          recap_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approval_id: string;
+          project_id: string;
+          recap_id: string;
+        };
+        Update: {
+          approval_id?: string;
+          project_id?: string;
+          recap_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "monthly_recap_sources_approval_id_project_id_fkey";
+            columns: ["approval_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "measurement_approvals";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "monthly_recap_sources_recap_id_project_id_fkey";
+            columns: ["recap_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "monthly_recaps";
+            referencedColumns: ["id", "project_id"];
+          },
+        ];
+      };
+      monthly_recaps: {
+        Row: {
+          contract_version_id: string;
+          id: string;
+          issued_at: string;
+          issued_by: string | null;
+          issued_name: string;
+          month_no: number;
+          period_end: string;
+          period_start: string;
+          project_id: string;
+          revision_reason: string | null;
+          version_no: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          contract_version_id: string;
+          id: string;
+          issued_at?: string;
+          issued_by?: string | null;
+          issued_name: string;
+          month_no: number;
+          period_end: string;
+          period_start: string;
+          project_id: string;
+          revision_reason?: string | null;
+          version_no: number;
+        };
+        Update: {
+          contract_version_id?: string;
+          id?: string;
+          issued_at?: string;
+          issued_by?: string | null;
+          issued_name?: string;
+          month_no?: number;
+          period_end?: string;
+          period_start?: string;
+          project_id?: string;
+          revision_reason?: string | null;
+          version_no?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "monthly_recaps_contract_version_id_project_id_fkey";
+            columns: ["contract_version_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_versions";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "monthly_recaps_issued_by_fkey";
+            columns: ["issued_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "monthly_recaps_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       plan_targets: {
         Row: {
           plan_id: string;
@@ -1667,6 +1766,14 @@ export type Database = {
         Args: { p_date: string; p_start: string };
         Returns: number;
       };
+      contract_month_scope: {
+        Args: { p_month: number; p_project: string };
+        Returns: {
+          period_end: string;
+          period_start: string;
+          version_id: string;
+        }[];
+      };
       contract_version_at: {
         Args: { p_date: string; p_project: string };
         Returns: {
@@ -1793,6 +1900,10 @@ export type Database = {
         };
       };
       get_activation_issues: { Args: { p_project: string }; Returns: string[] };
+      get_approval_volumes: {
+        Args: { p_approvals: string[]; p_project: string };
+        Returns: Json;
+      };
       get_approved_report: {
         Args: { p_date: string; p_project: string };
         Returns: Json;
@@ -1810,6 +1921,11 @@ export type Database = {
       };
       get_measurement_summary: { Args: { p_project: string }; Returns: Json };
       get_official_overview: { Args: { p_project: string }; Returns: Json };
+      get_recap_index: { Args: { p_project: string }; Returns: Json };
+      get_recap_issues: {
+        Args: { p_month: number; p_project: string };
+        Returns: string[];
+      };
       has_project_role: {
         Args: {
           p_project: string;
@@ -1820,6 +1936,17 @@ export type Database = {
       in_team_operation: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_report_keeper: { Args: { p_project: string }; Returns: boolean };
+      issue_monthly_recap: {
+        Args: {
+          p_expected_version: number;
+          p_id: string;
+          p_month: number;
+          p_project: string;
+          p_reason: string;
+          p_sources: string[];
+        };
+        Returns: number;
+      };
       list_assignable_people: {
         Args: { p_project: string };
         Returns: {
@@ -1930,6 +2057,10 @@ export type Database = {
         };
       };
       measurement_issues: { Args: { p_approval: string }; Returns: string[] };
+      month_active_approvals: {
+        Args: { p_end: string; p_project: string };
+        Returns: string[];
+      };
       open_daily_report: {
         Args: { p_date: string; p_project: string };
         Returns: string;

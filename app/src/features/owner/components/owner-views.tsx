@@ -9,6 +9,7 @@ import { ProjectMeta } from "@/features/dashboard/components/project-header";
 import { RecentDocs } from "@/features/dashboard/components/recent-docs";
 import { ReportPreview } from "@/features/inspector/components/report-preview";
 import { ReportStatusBadge } from "@/features/inspector/components/report-status";
+import { ReportTabs } from "@/features/measurement/components/report-tabs";
 import { stateNotice } from "@/features/rab/components/contract-views";
 import { formatDateWeekday } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -182,6 +183,7 @@ export async function OwnerReportsView({ code }: { code: string }) {
     <div className="flex flex-col gap-4">
       <OwnerHeader project={project} current="laporan" />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        <ReportTabs base={`${ownerBase(project)}/laporan`} current="harian" />
         <Panel title="Laporan harian disetujui" titleId="judul-laporan-owner">
           <ReportLinks reports={reports} base={ownerBase(project)} />
         </Panel>

@@ -1,7 +1,7 @@
 /**
  * T03 • Pergantian PIC, penugasan dan arsip pada Supabase lokal
  * (PRD 03 AK-01/AK-02, U03; DATABASE.md: transaksi, pemeriksaan versi, ID operasi).
- * Jalankan: npm run test:db (reset database lalu tes).
+ * Jalankan: npm run test:db.
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

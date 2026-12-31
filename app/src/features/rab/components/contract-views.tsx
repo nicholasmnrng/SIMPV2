@@ -83,7 +83,10 @@ export function Header({
   d,
   current,
 }: {
-  d: ContractData;
+  d: Pick<ContractData, "canEdit"> & {
+    project: Pick<ContractData["project"], "code" | "name">;
+    version: Pick<ContractData["version"], "label" | "versionNo">;
+  };
   current: "dashboard" | "kontrak" | "rab" | "jadwal" | "cco" | "laporan";
 }) {
   const base = `/akun/proyek/${encodeURIComponent(d.project.code)}`;

@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/** Laporan → Harian | Mingguan (MG-01). */
+/** Laporan → Harian | Mingguan | Bulanan (MG-01). */
 export function ReportTabs({
   base,
   current,
 }: {
   base: string;
-  current: "harian" | "mingguan";
+  current: "harian" | "mingguan" | "bulanan";
 }) {
   const tabs = [
     { id: "harian", label: "Harian", href: base },
     { id: "mingguan", label: "Mingguan", href: `${base}/mingguan` },
+    { id: "bulanan", label: "Bulanan", href: `${base}/bulanan` },
   ] as const;
   return (
     <nav aria-label="Jenis laporan" className="flex gap-2">

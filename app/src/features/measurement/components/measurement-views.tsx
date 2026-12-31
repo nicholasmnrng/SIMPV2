@@ -24,6 +24,10 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
+  OwnerWeekListView,
+  WeekRecapView,
+} from "@/features/recap/components/recap-views";
+import {
   loadOverview,
   loadWeek,
   type WeekPage,
@@ -156,6 +160,8 @@ function reviewReason(r: WeekRecord): string {
 /** Laporan → Mingguan: progres resmi, lalu minggu terbaru lebih dulu. */
 export async function WeekListView({ code }: { code: string }) {
   const state = await loadOverview(code);
+  // RLS menutup hasil ukur bagi Owner; Owner membaca rekap yang disahkan.
+  if (state.kind === "forbidden") return <OwnerWeekListView code={code} />;
   if (state.kind === "not-started")
     return <WeeklyNote contract={state.contract}>{NOT_STARTED}</WeeklyNote>;
   if (state.kind !== "ok") return stateNotice(state.kind);
@@ -365,6 +371,8 @@ export async function WeekView({
   versionNo?: number;
 }) {
   const state = await loadWeek(code, weekNo, versionNo);
+  if (state.kind === "forbidden")
+    return <WeekRecapView code={code} weekNo={weekNo} versionNo={versionNo} />;
   if (state.kind === "not-started")
     return <WeeklyNote contract={state.contract}>{NOT_STARTED}</WeeklyNote>;
   if (state.kind === "no-week")
@@ -442,7 +450,13 @@ export async function WeekView({
           <p role="status" className="mt-1 text-sm">
             Disahkan {shown.approvedBy ?? "—"}{" "}
             {formatEventTime(shown.approvedAt, timezone)}. Hasil ukur diisi{" "}
-            {shown.measuredBy ?? "—"}.
+            {shown.measuredBy ?? "—"}.{" "}
+            <Link
+              href={`${href}/rekap${shown.inUse ? "" : `?versi=${shown.versionNo}`}`}
+              className="font-medium text-primary underline underline-offset-4"
+            >
+              Buka rekap minggu
+            </Link>
           </p>
         ) : null}
       </div>

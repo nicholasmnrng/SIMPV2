@@ -3,7 +3,7 @@
  * (PRD 04 PR-03/PR-06, PG-06/07, U01; DATABASE.md plans/plan_targets).
  * Payload dibuat lewat jalur yang sama dengan Server Action: sheet TS sintetis →
  * analyzeScheduleWorkbook (RAB tersimpan) → scheduleToTargets → save_schedule.
- * Jalankan: npm run test:db (reset database lalu tes).
+ * Jalankan: npm run test:db.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+# stack Supabase uji, dibuat ulang oleh scripts/test-db.mjs
+/.supabase-uji/
 
 # next.js
 /.next/

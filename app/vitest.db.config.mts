@@ -1,11 +1,10 @@
 import { fileURLToPath } from "node:url";
-import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
-// Tes database memakai Supabase lokal (npx supabase start). URL dan kunci lokal
-// dibaca dari .env.local (diabaikan Git). loadEnv dari Vite dipakai karena
-// pemuat env Next sengaja melewati .env.local saat NODE_ENV=test.
-const root = fileURLToPath(new URL(".", import.meta.url));
+// Dijalankan lewat npm run test:db, yang mengisi URL dan kunci stack uji terpisah.
+// Tanpa itu tes berhenti agar tidak pernah menulis ke database demonstrasi.
+if (process.env.SIMP_TEST_DB !== "simp-v2-uji")
+  throw new Error("Jalankan tes database dengan npm run test:db.");
 
 export default defineConfig({
   resolve: {
@@ -14,7 +13,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.db.test.ts"],
-    env: loadEnv("", root, ["NEXT_PUBLIC_SUPABASE_", "SUPABASE_"]),
     // Satu database bersama: berkas dijalankan berurutan.
     fileParallelism: false,
     testTimeout: 20_000,

@@ -1,7 +1,7 @@
 /**
  * T02 • Hak akses per proyek pada Supabase lokal (DATABASE.md: uji tiap peran
  * pada dua proyek sintetis termasuk Owner dan keanggotaan kedaluwarsa).
- * Jalankan: npm run test:db (reset database lalu tes).
+ * Jalankan: npm run test:db.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {

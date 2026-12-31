@@ -539,6 +539,8 @@ export interface SealItem {
   measured?: string;
   reason?: string;
   allocations?: { month: number; volume: string }[];
+  /** Pembagian per versi kontrak pada minggu peralihan (CC-08). */
+  parts?: { version: string; volume: string }[];
 }
 
 /** Isi dan sahkan hasil ukur satu minggu lewat fungsi yang sama dengan layar. */
@@ -561,6 +563,7 @@ export async function sealWeek(
         measured: i.measured ?? i.daily,
         reason: i.reason ?? "",
         allocations: i.allocations ?? [],
+        parts: i.parts ?? [],
       })),
     })
     .single();

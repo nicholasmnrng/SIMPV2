@@ -3,7 +3,7 @@
  * (PRD 04 PR-01/PR-02, IM-01/IM-02, U01; DATABASE.md: transaksi, revisi, ID operasi).
  * Payload dibuat lewat jalur yang sama dengan Server Action: berkas sintetis →
  * analyzeWorkbook → assignStableIds → parseRabRows → save_rab.
- * Jalankan: npm run test:db (reset database lalu tes).
+ * Jalankan: npm run test:db.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
