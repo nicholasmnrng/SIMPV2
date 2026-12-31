@@ -34,6 +34,7 @@ import {
 import { readPicture } from "./picture";
 import { defaultSettings, type DocumentKind, KIND_CODE } from "./settings";
 import type { OfficeDocument, Picture, Sheet } from "./sheet";
+import { scheduleSource } from "./source";
 import { dailySheet } from "./templates/daily";
 import { type DocumentHead, supportHead } from "./templates/parts";
 import { progressSheet } from "./templates/progress";
@@ -309,6 +310,7 @@ async function schedule(code: string): Promise<Loaded> {
     new Map(d.weeks.map((w) => [w.week, w.volumes])),
     d.calendar.weeks.length,
   );
+  const closed = realization.filter((v) => v !== null).length;
   const other = d.weeks.some((w) => w.contractVersionId !== d.current.id);
   return {
     kind: "ok",
@@ -316,8 +318,11 @@ async function schedule(code: string): Promise<Loaded> {
     project: d.project,
     content: {
       version: versionOf(d.current),
-      sourceId: d.current.id,
-      period: String(realization.filter((v) => v !== null).length),
+      sourceId: scheduleSource(
+        d.current.id,
+        d.weeks.filter((w) => w.week <= closed),
+      ),
+      period: String(closed),
       draft: "PRATINJAU • BELUM DITERBITKAN",
       holds: [],
       sheets: (head) => {

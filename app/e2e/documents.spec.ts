@@ -31,6 +31,7 @@ const day = requiredDays(1)[0] ?? "";
 let db: Db;
 let users: string[] = [];
 let projectId = "";
+let pipeId = "";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(90_000);
@@ -69,6 +70,7 @@ test.beforeAll(async () => {
   });
   ({ projectId } = seeded);
   const [dig = "", pipe = ""] = seeded.itemIds;
+  pipeId = pipe;
   users = Object.values(seeded.userIds);
   db = await signedInClient(mail("tl"));
   const volumes = [{ [dig]: "250", [pipe]: "100" }, { [pipe]: "60" }] as const;
@@ -377,4 +379,71 @@ test("Owner hanya menerima berkas terbit dan lampiran", async ({ browser }) => {
   const file = await page.request.get(pdf ?? "");
   expect(file.status()).toBe(200);
   expect((await file.body()).subarray(0, 5).toString()).toBe("%PDF-");
+});
+
+test("hasil ukur disahkan ulang: Time Schedule lama dikenali dan diganti", async ({
+  browser,
+}) => {
+  const page = await session(browser, "tl");
+  await page.goto(`${BASE}/dokumen?jenis=jadwal`);
+  const link = await page
+    .getByRole("link", { name: /^Unduh Excel Time Schedule.* R1$/ })
+    .getAttribute("href");
+  const bytes = () =>
+    Promise.all(
+      ["xlsx", "pdf"].map(async (f) =>
+        (await page.request.get((link ?? "").replace("xlsx", f))).body(),
+      ),
+    );
+  const issued = await bytes();
+  expect(issued.map((b) => b.length > 1000)).toEqual([true, true]);
+  const has = (book: ReturnType<typeof readXlsx>, percent: number) =>
+    cells(book, "TS").some((v) => Math.abs(Number(v) - percent) < 1e-9);
+  expect(has(readXlsx(issued[0] ?? Buffer.alloc(0)), 33)).toBe(true);
+
+  // Halaman dibuka sebelum koreksi, lalu dipakai menerbitkan sesudahnya.
+  await page.goto(`${BASE}/jadwal`);
+  await expect(panel(page).getByText("Terbit R1")).toBeVisible();
+  await panel(page).getByText("Terbitkan ulang").click();
+  await sealWeek(
+    db,
+    projectId,
+    2,
+    [{ id: pipeId, daily: "60", measured: "50", reason: "Ukur ulang" }],
+    "Koreksi hasil ukur",
+  );
+  const reason = page.getByLabel("Alasan revisi dokumen");
+  const publish = panel(page).getByRole("button", {
+    name: "Terbitkan dokumen R2",
+  });
+  await reason.fill("Koreksi hasil ukur minggu 2");
+  await publish.click();
+  await expect(
+    panel(page).getByText("Data dokumen baru saja berubah."),
+  ).toBeVisible();
+
+  await page.reload();
+  await expect(panel(page).getByText("R1 memakai data lama")).toBeVisible();
+  // Galian 250/500 dan pipa 150/1.000: 25% + 7,5% = 32,5%.
+  const [preview] = await Promise.all([
+    page.waitForEvent("download"),
+    panel(page)
+      .getByRole("link", { name: /^Unduh Excel.*pratinjau$/i })
+      .click(),
+  ]);
+  const draft = readXlsx(readFileSync(await preview.path()));
+  expect(has(draft, 32.5)).toBe(true);
+  expect(has(draft, 33)).toBe(false);
+
+  await reason.fill("Koreksi hasil ukur minggu 2");
+  await publish.click();
+  await expect(panel(page).getByText("Terbit R2")).toBeVisible();
+  const { name, book } = await excel(page);
+  expect(name).toBe(`${CODE}_TimeSchedule_TS02_R2.xlsx`);
+  expect(has(book, 32.5)).toBe(true);
+  const kept = await bytes();
+  expect(kept.map((b, i) => b.equals(issued[i] ?? Buffer.alloc(0)))).toEqual([
+    true,
+    true,
+  ]);
 });

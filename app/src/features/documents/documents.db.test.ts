@@ -10,15 +10,17 @@ import {
   type Db,
   removeProjectFiles,
   runTag,
+  sealWeek,
   seedActiveProject,
   serviceClient,
   signedInClient,
   testCalendar,
 } from "@/shared/supabase/test-support";
-import { field, list, text } from "@/shared/json";
+import { field, list, number, text } from "@/shared/json";
 import type { Json } from "@/shared/supabase/database.types";
 import { sampleHead } from "./fixtures";
 import type { DocumentKind } from "./settings";
+import { scheduleSource } from "./source";
 
 const admin = serviceClient();
 const { start, requiredDays } = testCalendar();
@@ -39,6 +41,7 @@ describe("dokumen resmi", () => {
   const userIds: string[] = [];
   let project = "";
   let mismatch = "";
+  let measured = "";
   let work = "";
   const as = (who: string): Db => {
     const c = clients[who];
@@ -82,8 +85,19 @@ describe("dokumen resmi", () => {
     if (error) throw new Error(error.message);
     return data;
   };
-  const versionId = async (target = project) =>
-    text(field(list(await context("tl", target), "versions")[0], "id")) ?? "";
+  /** Sumber Time Schedule dari data resmi saat ini, seperti yang dibaca aplikasi. */
+  const schedule = async (target = project, who = "tl") => {
+    const { data } = await as(who).rpc("get_official_overview", {
+      p_project: target,
+    });
+    return scheduleSource(
+      text(field(list(data, "versions").at(-1), "id")) ?? "",
+      list(data, "weeks").map((w) => ({
+        week: number(field(w, "week")) ?? 0,
+        versionNo: number(field(w, "version_no")) ?? 0,
+      })),
+    );
+  };
   const publish = (
     who: string,
     input: {
@@ -150,8 +164,9 @@ describe("dokumen resmi", () => {
     await approveDay(as("tl"), project, day, { [work]: "10" });
   });
   afterAll(async () => {
-    for (const p of [project, mismatch]) await removeProjectFiles(admin, p);
-    await cleanup(admin, [project, mismatch], userIds);
+    const projects = [project, mismatch, measured].filter(Boolean);
+    for (const p of projects) await removeProjectFiles(admin, p);
+    await cleanup(admin, projects, userIds);
   });
 
   it("pengaturan hanya disimpan Team Leader atau Admin dan menolak versi usang", async () => {
@@ -320,7 +335,7 @@ describe("dokumen resmi", () => {
           id: ok,
           kind: "jadwal",
           period: "0",
-          source: await versionId(),
+          source: await schedule(),
         })
       ).data,
     ).toBe(1);
@@ -337,7 +352,7 @@ describe("dokumen resmi", () => {
           id: held,
           kind: "jadwal",
           period: "0",
-          source: await versionId(mismatch),
+          source: await schedule(mismatch),
         },
         mismatch,
       );
@@ -345,6 +360,75 @@ describe("dokumen resmi", () => {
     } finally {
       clients.tl = as("tlUtama");
     }
+  });
+
+  it("Time Schedule dari hasil ukur sebelum koreksi ditolak, arsipnya tetap", async () => {
+    const seeded = await seedActiveProject(admin, {
+      code: `UJI-U-${tag}`,
+      name: "Uji Koreksi Ukur",
+      start,
+      mail: (who) => mail(`u${who}`),
+      people: {
+        tl: { name: "Tara Ketiga", role: "team_leader" },
+        pic: { name: "Pia Ketiga", role: "inspector", pic: true },
+      },
+      items: [item],
+      officialValue: 55_500_000,
+    });
+    measured = seeded.projectId;
+    userIds.push(...Object.values(seeded.userIds));
+    const tl = await signedInClient(mail("utl"));
+    clients.utl = tl;
+    const id = seeded.itemIds[0] ?? "";
+    for (const [i, date] of requiredDays(1).entries())
+      await approveDay(tl, measured, date, i ? {} : { [id]: "10" });
+    await sealWeek(tl, measured, 1, [{ id, daily: "10" }]);
+    expect((await save("utl", "jadwal", 0, {}, measured)).data).toBe(1);
+
+    const base = { kind: "jadwal", period: "1" } as const;
+    const old = await schedule(measured, "utl");
+    const first = randomUUID();
+    await upload(first, measured);
+    expect(
+      (await publish("utl", { ...base, id: first, source: old }, measured))
+        .data,
+    ).toBe(1);
+    const stored = async () => ({
+      row: (await admin.from("publications").select().eq("id", first).single())
+        .data,
+      file: await (
+        await tl.storage
+          .from("dokumen-terbit")
+          .download(`${measured}/${first}.pdf`)
+      ).data?.text(),
+    });
+    const archived = await stored();
+
+    // Versi kontrak dan jumlah minggu sama; hanya hasil ukurnya yang berubah.
+    await sealWeek(
+      tl,
+      measured,
+      1,
+      [{ id, daily: "10", measured: "8", reason: "Ukur ulang" }],
+      "Koreksi hasil ukur",
+    );
+    const fresh = await schedule(measured, "utl");
+    expect(fresh).not.toBe(old);
+    const second = randomUUID();
+    await upload(second, measured);
+    const next = {
+      ...base,
+      id: second,
+      revision: 1,
+      reason: "Koreksi hasil ukur",
+    };
+    expect(
+      (await publish("utl", { ...next, source: old }, measured)).error?.code,
+    ).toBe("40001");
+    expect(
+      (await publish("utl", { ...next, source: fresh }, measured)).data,
+    ).toBe(2);
+    expect(await stored()).toEqual(archived);
   });
 
   it("lampiran hanya memuat laporan disetujui, paling lama 31 hari", async () => {
@@ -398,7 +482,7 @@ describe("dokumen resmi", () => {
           id,
           kind: "jadwal",
           period: "0",
-          source: await versionId(),
+          source: await schedule(),
           revision: 1,
           reason: "Uji arsip",
         })

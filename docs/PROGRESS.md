@@ -1,5 +1,5 @@
 # Catatan pengerjaan SIMP 2.0
-Status terkini: T12 selesai, perbaikan review independen dikerjakan dan di-push (2026-12-31). T10 dan T11 sudah di-push. Detail: docs/history/T12.md.
+Status terkini: T12 selesai, perbaikan review independen dan kebaruan Time Schedule di-push (2026-12-31). T10 dan T11 sudah di-push. Detail: docs/history/T12.md.
 
 - T12: Excel dan PDF harian, mingguan, bulanan dan Time Schedule dari satu templat; kop dan pejabat per jenis laporan; terbitan diarsipkan berversi; lampiran tenaga kerja, material, kendala dan foto. Paket baru pdfkit.
 - Uji: Vitest 309/309, test:db:reset 103/103, lint, typecheck, format:check, build lulus; Playwright terkait lulus. Contoh dan screenshot docs/review/T12/, ZIP references/T12-Review.zip. Belum diuji: cetak ke printer dan dari HP.
@@ -9,4 +9,4 @@ Status terkini: T12 selesai, perbaikan review independen dikerjakan dan di-push 
 - Tindak lanjut: T13 simpan isian belum terkirim, uji HP, kamera dan GPS nyata (HTTPS). T14 zoom 200%, pembaca layar, RAB ratusan pekerjaan. T15 peringatan keluar halaman, U06–U07 menyeluruh, tinjau K1–K2 dengan kantor.
 - Keputusan pengguna K2 (2026-12-31): minggu Senin–Minggu; Senin–Sabtu wajib lengkap dan disetujui sebelum minggu disahkan (MG-03), boleh diisi belakangan; hari Minggu opsional; hari libur diisi laporan nihil (LH-09). Bulan mengikuti PG-07.
 - Hambatan: jalankan Vitest dari `C:\` (huruf besar), bukan `c:\`. Uji 320 × 58 dan foto GPS sensitif beban, jalankan sendiri.
-- File kunci: app/supabase/migrations/20270101120000_documents.sql, app/src/features/documents/ (sheet, xlsx, pdf, build, templates), app/e2e/documents.spec.ts. Tahap berikut: T13, menunggu permintaan pengguna.
+- File kunci: app/supabase/migrations/20270101120000_documents.sql dan 20270102000000_schedule_source.sql, app/src/features/documents/ (sheet, xlsx, pdf, build, templates), app/e2e/documents.spec.ts. Tahap berikut: T13, menunggu permintaan pengguna.
