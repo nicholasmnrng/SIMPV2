@@ -20,10 +20,11 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     // Build produksi segar lalu next start: menjamin kode terbaru yang diuji.
+    // E2E_TANPA_BUILD=1 memakai build yang baru saja dibuat dari kode yang sama.
     // Set E2E_DEV=1 untuk menguji dev server bila tidak ada dev server lain aktif.
     command: process.env.E2E_DEV
       ? `npm run dev -- --port ${PORT}`
-      : `npm run build && npm run start -- --port ${PORT}`,
+      : `${process.env.E2E_TANPA_BUILD ? "" : "npm run build && "}npm run start -- --port ${PORT}`,
     url: baseURL,
     // Selalu menyalakan server baru dari folder ini agar yang diuji adalah kode terbaru.
     reuseExistingServer: false,

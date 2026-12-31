@@ -512,6 +512,107 @@ const REVISION_STATE: Record<DailyStatus, string> = {
   disetujui: "",
 };
 
+const DAY_SELECT =
+  "report_date, approved_revision_id, revisions:daily_revisions!daily_revisions_report_id_project_id_fkey(id, revision_no, status, closed_as, condition, daily_contributions(author_name))" as const;
+
+interface DayRow {
+  report_date: string;
+  approved_revision_id: string | null;
+  revisions: {
+    id: string;
+    revision_no: number;
+    status: DailyStatus;
+    closed_as: string | null;
+    condition: string | null;
+    daily_contributions: { author_name: string }[];
+  }[];
+}
+
+/** Ringkasan satu laporan; null bila belum memiliki versi yang berjalan. */
+function toReportDay(row: DayRow): ReportDay | null {
+  const versions = row.revisions.map((r) => ({
+    ...r,
+    no: r.revision_no,
+    closedAs: r.closed_as,
+  }));
+  const current = currentVersion(versions);
+  const rev =
+    versions.find((r) => r.id === row.approved_revision_id) ?? current;
+  if (!rev || !current) return null;
+  const list = rev.daily_contributions;
+  const names = [...new Set(list.map((c) => c.author_name))];
+  return {
+    date: row.report_date,
+    status: rev.status,
+    summary:
+      NIL_LABEL[rev.condition ?? ""] ??
+      `${list.length} pekerjaan${names.length ? ` • ${names.join(", ")}` : ""}`,
+    revisionLabel:
+      current.id !== rev.id
+        ? `Revisi ${current.no} ${REVISION_STATE[current.status]}`
+        : rev.no > 0
+          ? `Revisi ${rev.no}`
+          : null,
+    hasVersions: versions.length > 1,
+    optional: false,
+  };
+}
+
+const RECENT_REPORTS = 5;
+
+export interface ReportSummary {
+  /** Jumlah laporan per status; "belum-dibuat" hanya menghitung hari wajib. */
+  counts: Record<ReportDay["status"], number>;
+  recent: ReportDay[];
+}
+
+/** Ringkasan laporan seluruh masa pelaksanaan; null = gagal dimuat. */
+export async function loadReportSummary(
+  supabase: Supabase,
+  { project, identity }: ContractData,
+  today: string,
+): Promise<ReportSummary | null> {
+  const [all, latest] = await Promise.all([
+    supabase
+      .from("daily_reports")
+      .select(
+        "report_date, approved_revision_id, revisions:daily_revisions!daily_revisions_report_id_project_id_fkey(status, closed_as)",
+      )
+      .eq("project_id", project.id),
+    supabase
+      .from("daily_reports")
+      .select(DAY_SELECT)
+      .eq("project_id", project.id)
+      .order("report_date", { ascending: false })
+      .limit(RECENT_REPORTS),
+  ]);
+  if (all.error || latest.error) {
+    console.error("report.summary", all.error?.code, latest.error?.code);
+    return null;
+  }
+  const counts: ReportSummary["counts"] = {
+    "belum-dibuat": 0,
+    draf: 0,
+    "menunggu-persetujuan": 0,
+    "perlu-revisi": 0,
+    disetujui: 0,
+  };
+  const have = new Set<string>();
+  for (const r of all.data) {
+    have.add(r.report_date);
+    // Laporan yang sedang direvisi tetap terhitung disetujui, seperti di daftar.
+    const status = r.approved_revision_id
+      ? "disetujui"
+      : r.revisions.find((v) => v.closed_as === null)?.status;
+    if (status) counts[status]++;
+  }
+  const last = identity.endDate < today ? identity.endDate : today;
+  if (identity.startDate)
+    for (let d = identity.startDate; d <= last; d = addDays(d, 1))
+      if (isRequiredDay(d) && !have.has(d)) counts["belum-dibuat"]++;
+  return { counts, recent: latest.data.flatMap((r) => toReportDay(r) ?? []) };
+}
+
 /** Daftar laporan satu bulan, termasuk tanggal yang belum diisi. */
 export async function loadReportMonth(
   code: string,
@@ -541,9 +642,7 @@ export async function loadReportMonth(
     const to = month === lastMonth ? last : lastDay(month);
     const { data, error } = await supabase
       .from("daily_reports")
-      .select(
-        "report_date, approved_revision_id, revisions:daily_revisions!daily_revisions_report_id_project_id_fkey(id, revision_no, status, closed_as, condition, daily_contributions(author_name))",
-      )
+      .select(DAY_SELECT)
       .eq("project_id", contract.project.id)
       .gte("report_date", from)
       .lte("report_date", to);
@@ -554,42 +653,16 @@ export async function loadReportMonth(
     const byDate = new Map(data.map((r) => [r.report_date, r]));
     for (let d = to; d >= from; d = addDays(d, -1)) {
       const found = byDate.get(d);
-      const versions = (found?.revisions ?? []).map((r) => ({
-        ...r,
-        no: r.revision_no,
-        closedAs: r.closed_as,
-      }));
-      const current = currentVersion(versions);
-      const rev =
-        versions.find((r) => r.id === found?.approved_revision_id) ?? current;
-      if (!rev || !current) {
-        days.push({
+      days.push(
+        (found && toReportDay(found)) ?? {
           date: d,
           status: "belum-dibuat",
           summary: "",
           revisionLabel: null,
           hasVersions: false,
           optional: !isRequiredDay(d),
-        });
-        continue;
-      }
-      const list = rev.daily_contributions;
-      const names = [...new Set(list.map((c) => c.author_name))];
-      days.push({
-        date: d,
-        status: rev.status,
-        summary:
-          NIL_LABEL[rev.condition ?? ""] ??
-          `${list.length} pekerjaan${names.length ? ` • ${names.join(", ")}` : ""}`,
-        revisionLabel:
-          current.id !== rev.id
-            ? `Revisi ${current.no} ${REVISION_STATE[current.status]}`
-            : rev.no > 0
-              ? `Revisi ${rev.no}`
-              : null,
-        hasVersions: versions.length > 1,
-        optional: false,
-      });
+        },
+      );
     }
   }
   const tasks =

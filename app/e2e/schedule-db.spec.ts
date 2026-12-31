@@ -161,7 +161,7 @@ test.describe("Team Leader di laptop", () => {
     await expect(rab).toBeHidden();
 
     await page
-      .getByRole("navigation", { name: "Bagian proyek" })
+      .getByRole("navigation", { name: "Menu proyek" })
       .getByRole("link", { name: "Jadwal" })
       .click();
     const readiness = page.getByRole("region", {

@@ -184,7 +184,8 @@ export function scheduleSheets(input: ScheduleInput): Sheet[] {
     ).frame(`B2:${KET}2`, "medium");
     b.row(15.6);
     const bold: Style = { font: "arial", size: 12, bold: true };
-    const mid = Math.max(6, Math.floor(weeks.length * 0.6));
+    // Blok kanan selalu di dalam kolom minggu; satu minggu: tepat setelah BOBOT.
+    const mid = Math.floor(weeks.length * 0.6);
     const [midA, midB] = [week(mid), week(mid - 1)];
     const facts: [string, string, string, string][] = [
       [
@@ -208,11 +209,10 @@ export function scheduleSheets(input: ScheduleInput): Sheet[] {
       b.put(`B${r}`, k1, { ...bold, shrink: true })
         .put(`C${r}`, ":", bold)
         .put(`D${r}:${midB}${r}`, v1 || "—", style);
-      if (weeks.length > 1)
-        b.put(`${midA}${r}:${lastWeek}${r}`, `${k2} : ${v2}`, {
-          ...bold,
-          shrink: true,
-        });
+      b.put(`${midA}${r}:${lastWeek}${r}`, `${k2} : ${v2}`, {
+        ...bold,
+        shrink: true,
+      });
     }
     b.row(8.4);
     b.frame(`B3:${KET}8`, "medium");

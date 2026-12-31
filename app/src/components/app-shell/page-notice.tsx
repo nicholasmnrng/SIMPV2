@@ -10,7 +10,9 @@ export function PageNotice({
 }) {
   return (
     <div>
-      <BackLink href="/akun">Proyek saya</BackLink>
+      <BackLink href="/akun" className="lg:hidden">
+        Proyek saya
+      </BackLink>
       <section className="rounded-lg border bg-card px-4 py-5">
         <h1 className="text-base font-semibold">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{children}</p>

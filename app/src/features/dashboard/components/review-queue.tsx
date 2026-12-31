@@ -58,9 +58,12 @@ export const QUEUE_PREVIEW = 3;
 export function ReviewQueue({
   entries,
   slug,
+  technical = false,
 }: {
   entries: readonly QueueEntry[];
   slug: string;
+  /** Engineer hanya memeriksa; keputusan tetap pada Team Leader. */
+  technical?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -115,7 +118,9 @@ export function ReviewQueue({
                     </span>
                   </p>
                   <StatusBadge tone={s.tone} icon={s.icon}>
-                    {s.label}
+                    {technical && e.status === "menunggu-persetujuan"
+                      ? "Menunggu pemeriksaan"
+                      : s.label}
                   </StatusBadge>
                 </div>
                 {warning ? (

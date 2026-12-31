@@ -195,7 +195,7 @@ export async function DocumentsView({
           current="dokumen"
         />
       ) : (
-        <OwnerHeader project={project} current="dokumen" />
+        <OwnerHeader project={project} />
       )}
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
         <KindTabs code={project.code} current={kind} />

@@ -96,25 +96,8 @@ export function Header({
   /** Keterangan tambahan setelah kode proyek. */
   note?: string;
 }) {
-  const base = `/akun/proyek/${encodeURIComponent(d.project.code)}`;
   const showAccess =
     current === "kontrak" || current === "rab" || current === "jadwal";
-  const tabs = [
-    ["dashboard", "Dashboard"],
-    ["kontrak", "Identitas kontrak"],
-    ["rab", "RAB"],
-    ["jadwal", "Jadwal"],
-    ["cco", "CCO & Addendum"],
-    ["laporan", "Laporan"],
-    ["dokumen", "Dokumen"],
-  ].map(([id, label]) => ({
-    href: `${base}/${id}`,
-    label: label ?? "",
-    active: id === current,
-  }));
-  // Pengelolaan tim hanya untuk Administrator dan Team Leader (UX-03).
-  if (d.canEdit || d.locked)
-    tabs.push({ href: base, label: "Tim proyek", active: current === "tim" });
   return (
     <ProjectPageHeader
       name={d.project.name}
@@ -131,7 +114,6 @@ export function Header({
       meta={`${d.project.code}${
         d.version ? ` • ${d.version.label} (versi ${d.version.versionNo})` : ""
       }${note ? ` • ${note}` : ""}`}
-      tabs={tabs}
     />
   );
 }

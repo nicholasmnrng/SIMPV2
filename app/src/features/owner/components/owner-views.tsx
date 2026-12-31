@@ -30,51 +30,20 @@ const linkClass =
 export const ownerBase = (p: Pick<OwnerProject, "code">) =>
   `/akun/proyek/${encodeURIComponent(p.code)}`;
 
-/** Hanya halaman yang boleh dibuka Owner (PRD 03, UX-03). */
-export function OwnerHeader({
-  project,
-  current,
-}: {
-  project: OwnerProject;
-  current: "dashboard" | "laporan" | "dokumen";
-}) {
-  const base = ownerBase(project);
-  return (
-    <ProjectPageHeader
-      name={project.name}
-      tabs={[
-        {
-          href: `${base}/dashboard`,
-          label: "Ringkasan resmi",
-          active: current === "dashboard",
-        },
-        {
-          href: `${base}/laporan`,
-          label: "Laporan",
-          active: current === "laporan",
-        },
-        {
-          href: `${base}/dokumen`,
-          label: "Dokumen",
-          active: current === "dokumen",
-        },
-      ]}
-    />
-  );
+export function OwnerHeader({ project }: { project: OwnerProject }) {
+  return <ProjectPageHeader name={project.name} />;
 }
 
 export function OwnerNote({
   project,
-  current,
   children,
 }: {
   project: OwnerProject;
-  current: "dashboard" | "laporan" | "dokumen";
   children: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <OwnerHeader project={project} current={current} />
+      <OwnerHeader project={project} />
       <p role="note" className="text-sm text-muted-foreground">
         {children}
       </p>
@@ -119,18 +88,14 @@ function ReportLinks({
 export async function OwnerDashboardView({ code }: { code: string }) {
   const state = await loadOwnerDashboard(code);
   if (state.kind === "not-started")
-    return (
-      <OwnerNote project={state.project} current="dashboard">
-        {OWNER_NOT_STARTED}
-      </OwnerNote>
-    );
+    return <OwnerNote project={state.project}>{OWNER_NOT_STARTED}</OwnerNote>;
   if (state.kind !== "ok") return stateNotice(state.kind);
   const { official, model } = state.data;
   const base = ownerBase(official.project);
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
       <div className="flex flex-col gap-2">
-        <OwnerHeader project={official.project} current="dashboard" />
+        <OwnerHeader project={official.project} />
         <ProjectMeta model={model} />
       </div>
       <ProgressSummary model={model} queue={[]} audience="owner" />
@@ -172,16 +137,12 @@ export async function OwnerDashboardView({ code }: { code: string }) {
 export async function OwnerReportsView({ code }: { code: string }) {
   const state = await loadOfficialProject(code);
   if (state.kind === "not-started")
-    return (
-      <OwnerNote project={state.project} current="laporan">
-        {OWNER_NOT_STARTED}
-      </OwnerNote>
-    );
+    return <OwnerNote project={state.project}>{OWNER_NOT_STARTED}</OwnerNote>;
   if (state.kind !== "ok") return stateNotice(state.kind);
   const { project, reports } = state.data;
   return (
     <div className="flex flex-col gap-4">
-      <OwnerHeader project={project} current="laporan" />
+      <OwnerHeader project={project} />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
         <ReportTabs base={`${ownerBase(project)}/laporan`} current="harian" />
         <Panel title="Laporan harian disetujui" titleId="judul-laporan-owner">
@@ -203,7 +164,7 @@ export async function OwnerDayView({
   const state = await loadApprovedReport(code, date);
   if (state.kind === "not-started" || state.kind === "not-approved")
     return (
-      <OwnerNote project={state.project} current="laporan">
+      <OwnerNote project={state.project}>
         Laporan tanggal ini belum disetujui sehingga belum dapat dilihat.
       </OwnerNote>
     );

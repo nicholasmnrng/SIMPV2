@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Header, stateNotice } from "@/features/rab/components/contract-views";
 import { loadReportMonth, type ReportMonth } from "@/features/reports/daily";
@@ -6,6 +7,7 @@ import { TaskPanel } from "@/features/reports/components/task-panel";
 import { formatDateWeekday } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { OpenReportForm } from "./open-report-form";
+import { ProjectClosing } from "./project-closing";
 import { ReportStatusBadge } from "./report-status";
 
 const ACTION = {
@@ -82,6 +84,15 @@ export async function InspectorDashboard({ code }: { code: string }) {
           tasks={d.tasks.filter((t) => t.date !== d.today)}
           base={base}
         />
+        {!open && project.status !== "draf" ? (
+          <Suspense
+            fallback={
+              <p className="text-sm text-muted-foreground">Memuat ringkasan…</p>
+            }
+          >
+            <ProjectClosing contract={d.contract} today={d.today} base={base} />
+          </Suspense>
+        ) : null}
         <Link
           href={base}
           className="inline-flex min-h-11 items-center self-start text-sm font-medium text-primary underline-offset-4 hover:underline"

@@ -61,17 +61,6 @@ export async function AccountView() {
         </form>
       </section>
 
-      {account.isAdmin ? (
-        <nav aria-label="Administrasi" className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href="/akun/pengguna">Kelola pengguna</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/akun/proyek/baru">Tambah proyek</Link>
-          </Button>
-        </nav>
-      ) : null}
-
       <section
         aria-labelledby="judul-proyek"
         className="rounded-lg border bg-card"

@@ -243,7 +243,7 @@ test("CC-01–CC-03: usulan CCO dari kontrak aktif, impor Excel dan berkas pendu
   const tl = as("tl");
   await tl.goto(`${BASE}/rab`);
   await tl
-    .getByRole("navigation", { name: "Bagian proyek" })
+    .getByRole("navigation", { name: "Menu proyek" })
     .getByRole("link", { name: "CCO & Addendum" })
     .click();
   await expect(tl.getByText("Belum ada perubahan kontrak")).toBeVisible();

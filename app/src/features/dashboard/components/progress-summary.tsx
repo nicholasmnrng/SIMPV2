@@ -234,7 +234,12 @@ export function ProgressSummary({
           unit="laporan"
           meta={
             queue.length > 0
-              ? `${daily} harian • ${weekly} mingguan`
+              ? [
+                  daily ? `${daily} harian` : "",
+                  weekly ? `${weekly} mingguan` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" • ")
               : "Tidak ada yang menunggu"
           }
           footer={

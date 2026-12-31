@@ -200,6 +200,36 @@ const emptyPages = (s: Sheet) =>
   );
 
 describe("isi templat", () => {
+  it.each([5, 14, 35, 50, 70, 150])(
+    "kop Time Schedule %i hari berada di dalam halaman",
+    (days) => {
+      for (const s of plan(days, 1)) {
+        const { area } = s.print;
+        for (const label of [
+          "WAKTU PELAKSANAAN",
+          "TANGGAL MULAI",
+          "TANGGAL AKHIR",
+          "KONTRAK",
+        ]) {
+          const at = [...s.cells].flatMap(([r, row]) =>
+            [...row].flatMap(([c, cell]) =>
+              cell.value &&
+              "text" in cell.value &&
+              cell.value.text.startsWith(`${label} : `)
+                ? [{ r, c }]
+                : [],
+            ),
+          );
+          expect(at).toHaveLength(1);
+          const { r, c } = at[0] ?? { r: 0, c: 0 };
+          const box = s.merges.find((m) => m.r1 === r && m.c1 === c);
+          expect(box?.c2 ?? c).toBeGreaterThanOrEqual(c);
+          expect(box?.c2 ?? c).toBeLessThan(area.c2);
+        }
+      }
+    },
+  );
+
   it.each(all)("%s: istilah baku dan tanpa halaman kosong", (_, sheets) => {
     for (const s of sheets) {
       expect(words(s)).not.toMatch(/KOMULATIF|PROGRESS/i);

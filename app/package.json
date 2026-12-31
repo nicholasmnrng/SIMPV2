@@ -13,6 +13,7 @@
     "test": "vitest run",
     "icons": "node scripts/generate-icons.mjs",
     "test:e2e": "playwright test",
+    "demo:seed": "playwright test -c demo/playwright.config.ts",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",

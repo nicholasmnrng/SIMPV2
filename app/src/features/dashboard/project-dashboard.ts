@@ -281,7 +281,10 @@ export function buildProjectDashboard(
         today < calendar.start ? 0 : (weekOfDate(calendar, today) ?? count),
     },
     curve,
-    todayX: weekPosition(calendar, today),
+    todayX:
+      today < calendar.start || today > calendar.end
+        ? null
+        : weekPosition(calendar, today),
     contractChanges: input.versions
       .filter((v) => v.versionNo > 1 && v.effectiveDate <= today)
       .map((v) => ({

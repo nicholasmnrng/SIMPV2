@@ -10,7 +10,9 @@ export async function NotificationsView() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <BackLink href="/akun">Proyek saya</BackLink>
+        <BackLink href="/akun" className="lg:hidden">
+          Proyek saya
+        </BackLink>
         <h1 className="text-xl font-semibold tracking-tight">Notifikasi</h1>
       </div>
       {state.kind !== "ok" ? (

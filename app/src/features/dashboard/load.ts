@@ -8,7 +8,7 @@ import {
 import type { VersionBasis } from "@/features/measurement/official";
 import { datesBetween, isRequiredDay } from "@/features/measurement/periods";
 import type { QueueEntry } from "@/features/projects/types";
-import { loadDraftRows } from "@/features/rab/contract";
+import { type ContractData, loadDraftRows } from "@/features/rab/contract";
 import { itemPaths } from "@/features/rab/paths";
 import { reportNo } from "@/features/reports/content";
 import { signPhotos } from "@/features/reports/daily";
@@ -27,10 +27,25 @@ const PHOTOS = 4;
 /** Laporan terakhir yang diperiksa untuk mencari dokumentasi terbaru. */
 const PHOTO_REPORTS = 14;
 
+const NOTES = 5;
+
+/** Catatan Engineer pada satu versi laporan harian. */
+export interface ReviewNote {
+  id: string;
+  author: string;
+  body: string;
+  at: string;
+  date: string;
+  number: string;
+  revision: number;
+}
+
 export interface TeamDashboard {
   overview: MeasurementOverview;
   model: DashboardModel;
   issues: ReportedIssue[];
+  /** Catatan terakhir; hanya dimuat untuk tampilan Engineer. */
+  notes: ReviewNote[];
 }
 
 export type TeamDashboardState =
@@ -53,16 +68,16 @@ async function loadBasis(
 }
 
 /** Dokumentasi terbaru: satu foto per pekerjaan dari laporan yang disetujui. */
-async function loadPhotos(
+export async function loadPhotos(
   supabase: Supabase,
-  overview: MeasurementOverview,
+  contract: ContractData,
 ): Promise<DocView[] | null> {
   const { data, error } = await supabase
     .from("daily_reports")
     .select(
       "report_date, approved:daily_revisions!daily_reports_approved_fkey(daily_contributions(work_item_id, location, author_name, created_at, daily_photos(id, path, caption, created_at)))",
     )
-    .eq("project_id", overview.contract.project.id)
+    .eq("project_id", contract.project.id)
     .not("approved_revision_id", "is", null)
     .order("report_date", { ascending: false })
     .limit(PHOTO_REPORTS);
@@ -84,7 +99,7 @@ async function loadPhotos(
     supabase,
     found.map((f) => f.photo.path),
   );
-  const { rows } = overview.contract;
+  const { rows } = contract;
   const paths = itemPaths(rows);
   const byId = new Map(rows.map((r) => [r.id, r]));
   return found.map(({ date, c, photo }) => {
@@ -101,6 +116,34 @@ async function loadPhotos(
       failed: !urls.has(photo.path),
     };
   });
+}
+
+/** Catatan pemeriksaan terakhir di proyek ini; null = gagal dimuat. */
+async function loadNotes(
+  supabase: Supabase,
+  contract: ContractData,
+): Promise<ReviewNote[] | null> {
+  const { data, error } = await supabase
+    .from("daily_notes")
+    .select(
+      "id, author_name, body, created_at, revision:daily_revisions!daily_notes_revision_id_project_id_fkey(revision_no, report:daily_reports!daily_revisions_report_id_project_id_fkey(report_date, report_no))",
+    )
+    .eq("project_id", contract.project.id)
+    .order("created_at", { ascending: false })
+    .limit(NOTES);
+  if (error) {
+    console.error("dashboard.notes", error.code);
+    return null;
+  }
+  return data.map((n) => ({
+    id: n.id,
+    author: n.author_name,
+    body: n.body,
+    at: formatEventTime(n.created_at, contract.project.timezone),
+    date: n.revision.report.report_date,
+    number: reportNo(n.revision.report.report_no),
+    revision: n.revision.revision_no,
+  }));
 }
 
 /** Yang perlu diputuskan: harian terkirim, minggu berakhir dan minggu terdampak. */
@@ -166,6 +209,7 @@ function buildQueue(
 /** Dashboard Team Leader, Engineer dan Administrator (UX-02). */
 export async function loadTeamDashboard(
   code: string,
+  { withNotes = false }: { withNotes?: boolean } = {},
 ): Promise<TeamDashboardState> {
   const state = await loadOverview(code);
   if (state.kind !== "ok") return state;
@@ -173,7 +217,7 @@ export async function loadTeamDashboard(
   const { contract, versions, summary } = overview;
   const projectId = contract.project.id;
   const first = versions[0];
-  const [current, initial, reports, open, docs] = await Promise.all([
+  const [current, initial, reports, open, docs, notes] = await Promise.all([
     loadBasis(supabase, contract.version, overview),
     contract.version.versionNo > 1 && first
       ? loadBasis(supabase, first, overview)
@@ -195,7 +239,8 @@ export async function loadTeamDashboard(
       .eq("status", "menunggu-persetujuan")
       .is("closed_as", null)
       .order("submitted_at"),
-    loadPhotos(supabase, overview),
+    loadPhotos(supabase, contract),
+    withNotes ? loadNotes(supabase, contract) : [],
   ]);
   if (reports.error || open.error)
     console.error("dashboard.load", reports.error?.code, open.error?.code);
@@ -204,6 +249,7 @@ export async function loadTeamDashboard(
     reports.error ||
     open.error ||
     !docs ||
+    !notes ||
     (contract.version.versionNo > 1 && !initial)
   )
     return { kind: "unavailable" };
@@ -249,6 +295,7 @@ export async function loadTeamDashboard(
     data: {
       overview,
       model,
+      notes,
       issues: openIssues(
         reports.data.flatMap((r) =>
           (r.approved?.daily_issues ?? []).map((i) => ({

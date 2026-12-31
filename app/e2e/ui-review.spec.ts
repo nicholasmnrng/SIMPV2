@@ -110,8 +110,13 @@ async function session(
   return page;
 }
 
+/** Menu proyek: sidebar di laptop, laci yang dibuka lebih dulu di HP. */
 const sections = (page: Page) =>
-  page.getByRole("navigation", { name: "Bagian proyek" });
+  page.getByRole("navigation", { name: "Menu proyek" });
+const openMenu = (page: Page) =>
+  page.getByRole("button", { name: "Buka menu" }).click();
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 /** Sasaran sentuh kurang dari 44 px; kotak centang diwakili labelnya. */
 const smallTargets = (page: Page) =>
@@ -183,22 +188,24 @@ for (const { who, tabs, paths } of ROLES)
     const page = await session(browser, who);
     for (const [path, active] of Object.entries(paths)) {
       await page.goto(`/akun/proyek/${CODE}${path}`);
-      const nav = sections(page);
-      await expect(nav.getByRole("link")).toHaveText(tabs);
-      const current = nav.locator("[aria-current=page]");
-      await expect(current).toHaveText(active);
-      await expect(current).toBeInViewport({ ratio: 0.99 });
+      await expect(page.getByRole("banner")).toContainText(active);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
       await expect(
         page.getByRole("link", { name: "Proyek saya", exact: true }),
       ).toBeVisible();
       await expect(page.getByText(/^Memuat/)).toHaveCount(0);
       expect(await smallTargets(page), path).toEqual([]);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        ),
-      ).toBeLessThanOrEqual(0);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+      await openMenu(page);
+      const nav = sections(page);
+      await expect(nav.getByRole("link")).toHaveText(tabs);
+      const current = nav.locator("[aria-current=page]");
+      await expect(current).toHaveText(active);
+      await expect(current).toBeInViewport({ ratio: 0.99 });
+      expect(await smallTargets(page), `menu ${path}`).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(nav).toBeHidden();
     }
     await page.context().close();
   });
@@ -223,6 +230,7 @@ test("U10: isian tidak berpindah proyek saat berganti proyek", async ({
   const notes = page.locator("#catatan:visible");
   const open = async (name: string, code: string) => {
     await page.getByRole("link", { name }).click();
+    await openMenu(page);
     await sections(page)
       .getByRole("link", { name: "Laporan", exact: true })
       .click();
@@ -266,12 +274,55 @@ test("UX-04: laptop 1366 px dan zoom 200% tanpa luapan", async ({
     ] as const) {
       await page.setViewportSize({ width, height });
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        ),
-      ).toBeLessThanOrEqual(0);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
     }
   }
   await page.context().close();
+});
+
+test("T14-R1: sidebar 232 px, dapat diciutkan dan pilihannya diingat", async ({
+  browser,
+}) => {
+  const page = await session(browser, "tl", 1366);
+  await page.goto(`/akun/proyek/${CODE}/jadwal`);
+  const sidebar = page.getByRole("complementary");
+  const width = async () => (await sidebar.boundingBox())?.width;
+  const nav = sections(page);
+  await expect(nav.locator("[aria-current=page]")).toHaveText("Jadwal");
+  await expect(
+    page.getByRole("navigation", { name: "Bagian proyek" }),
+  ).toHaveCount(0);
+  expect(await width()).toBe(232);
+
+  const toggle = page.getByRole("button", { name: "Ciutkan menu" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.press("Enter");
+  await expect.poll(width).toBe(64);
+  await page.reload();
+  await expect.poll(width).toBe(64);
+  // Diciutkan: nama menu tetap ada untuk pembaca layar dan tooltip.
+  const rab = nav.getByRole("link", { name: "RAB", exact: true });
+  await rab.focus();
+  await expect(page.getByRole("tooltip")).toHaveText("RAB");
+  await rab.press("Enter");
+  await expect(page).toHaveURL(/\/rab$/);
+  await expect(nav.locator("[aria-current=page]")).toHaveText("RAB");
+
+  // Layar penuh menutupi sidebar.
+  await page.getByRole("button", { name: "Lebarkan menu" }).click();
+  await expect.poll(width).toBe(232);
+  await page.getByRole("button", { name: "Layar penuh" }).first().click();
+  const covered = await page.evaluate(
+    () => !document.elementFromPoint(20, 200)?.closest("aside"),
+  );
+  expect(covered).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.context().close();
+});
+
+test("T14-R1: halaman masuk tanpa sidebar", async ({ page }) => {
+  await page.goto("/masuk");
+  await expect(page.getByRole("button", { name: "Masuk" })).toBeVisible();
+  await expect(page.getByRole("complementary")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /menu/i })).toHaveCount(0);
 });

@@ -1,6 +1,7 @@
 import { InfoPopover } from "@/components/ui/info-popover";
 import { Panel } from "@/components/ui/panel";
 import type { DashboardModel } from "../build-dashboard";
+import { formatDateShortYear } from "@/lib/format";
 import { SCurveChart } from "./s-curve-chart";
 
 /** Kurva S dengan penjelasan seri; dipakai juga oleh Owner. */
@@ -39,6 +40,11 @@ export function CurvePanel({
       }
     >
       <SCurveChart model={model} officialOnly={officialOnly} />
+      {model.referenceDate > model.endDate ? (
+        <p role="note" className="px-4 pb-3 text-[13px] text-muted-foreground">
+          Periode kontrak berakhir {formatDateShortYear(model.endDate)}.
+        </p>
+      ) : null}
       {model.basisNotes?.map((note) => (
         <p
           key={note}

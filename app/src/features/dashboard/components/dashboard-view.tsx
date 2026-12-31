@@ -11,13 +11,14 @@ import type { ContractData } from "@/features/rab/contract";
 import { formatDateShortYear } from "@/lib/format";
 import { loadTeamDashboard } from "../load";
 import type { ReportedIssue } from "../project-dashboard";
-import { dashboardRole } from "../role-view";
+import { dashboardRole, isTechnicalReviewer } from "../role-view";
 import { CurvePanel } from "./curve-panel";
 import { DashboardSections } from "./dashboard-sections";
 import { DelayedWork } from "./delayed-work";
 import { ProgressSummary } from "./progress-summary";
 import { ProjectMeta } from "./project-header";
 import { RecentDocs } from "./recent-docs";
+import { TechnicalReview } from "./technical-review";
 
 const ISSUES = 5;
 
@@ -33,7 +34,12 @@ export async function DashboardView({ code }: { code: string }) {
     case "owner":
       return <OwnerDashboardView code={code} />;
     default:
-      return <TeamDashboardView code={code} />;
+      return (
+        <TeamDashboardView
+          code={code}
+          technical={isTechnicalReviewer(state.account.isAdmin, project.roles)}
+        />
+      );
   }
 }
 
@@ -116,8 +122,14 @@ function NotStarted({ contract }: { contract: ContractData }) {
   );
 }
 
-async function TeamDashboardView({ code }: { code: string }) {
-  const state = await loadTeamDashboard(code);
+async function TeamDashboardView({
+  code,
+  technical,
+}: {
+  code: string;
+  technical: boolean;
+}) {
+  const state = await loadTeamDashboard(code, { withNotes: technical });
   if (state.kind === "not-started")
     return (
       <div className="flex flex-col gap-4">
@@ -126,7 +138,11 @@ async function TeamDashboardView({ code }: { code: string }) {
       </div>
     );
   if (state.kind !== "ok") return stateNotice(state.kind);
-  const { overview, model, issues } = state.data;
+  const { overview, model, issues, notes } = state.data;
+  // Pengesahan mingguan bukan tugas Engineer (PRD 03).
+  const queue = technical
+    ? model.queue.filter((q) => q.kind === "harian")
+    : model.queue;
   const base = `/akun/proyek/${encodeURIComponent(model.code)}/laporan`;
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
@@ -134,10 +150,20 @@ async function TeamDashboardView({ code }: { code: string }) {
         <Header d={overview.contract} current="dashboard" />
         <ProjectMeta model={model} showCode={false} />
       </div>
-      <ProgressSummary model={model} queue={model.queue} />
+      <ProgressSummary model={model} queue={queue} />
       <DashboardSections
         slug={model.slug}
-        queue={model.queue}
+        queue={queue}
+        review={
+          technical ? (
+            <TechnicalReview
+              queue={queue}
+              notes={notes}
+              slug={model.slug}
+              base={base}
+            />
+          ) : undefined
+        }
         chart={<CurvePanel model={model} />}
         delayed={
           <Panel

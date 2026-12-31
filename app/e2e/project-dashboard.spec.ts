@@ -228,6 +228,13 @@ test("Engineer membaca dashboard tim tanpa tindakan pengesahan", async ({
   await page.goto(home(CODE));
   await expect(summary(page)).toContainText("44,50%");
   await expect(page.getByRole("button", { name: /Sahkan/ })).toHaveCount(0);
+  // Pengesahan mingguan bukan antrean Engineer; catatan belum ada.
+  const review = page.getByRole("region", { name: "Pemeriksaan teknis" });
+  await expect(review).toContainText("Tidak ada laporan yang menunggu");
+  await expect(review).not.toContainText("Mingguan");
+  await expect(
+    page.getByRole("region", { name: "Riwayat catatan" }),
+  ).toContainText("Belum ada catatan.");
   await page.context().close();
 });
 

@@ -13,7 +13,7 @@ import {
   type ProjectDashboardInput,
   weekPosition,
 } from "./project-dashboard";
-import { dashboardRole } from "./role-view";
+import { dashboardRole, isTechnicalReviewer } from "./role-view";
 
 const v = (n: number) => BigInt(Math.round(n * 1e6));
 const rab = (id: string, volume: string, unitPrice: string): RabRow => ({
@@ -176,6 +176,14 @@ describe("dashboard proyek dari database", () => {
     expect(weekPosition(calendar, "2026-07-19")).toBe(1);
     expect(weekPosition(calendar, "2026-09-01")).toBe(4);
   });
+
+  it("penanda Hari ini hanya di dalam periode kontrak", () => {
+    const at = (today: string) => dashboard(new Map(), { today }).todayX;
+    expect(at("2026-07-15")).toBeNull();
+    expect(at("2026-07-16")).toBe(0.25);
+    expect(at(calendar.end)).toBe(4);
+    expect(at("2026-09-01")).toBeNull();
+  });
 });
 
 describe("masalah terbuka", () => {
@@ -211,5 +219,13 @@ describe("tampilan sesuai peran", () => {
     expect(dashboardRole(false, [role("owner"), role("inspector")])).toBe(
       "inspector",
     );
+  });
+  it("pemeriksaan teknis hanya untuk Engineer tanpa peran pemutus", () => {
+    expect(isTechnicalReviewer(false, [role("engineer")])).toBe(true);
+    expect(isTechnicalReviewer(true, [role("engineer")])).toBe(false);
+    expect(
+      isTechnicalReviewer(false, [role("engineer"), role("team_leader")]),
+    ).toBe(false);
+    expect(isTechnicalReviewer(false, [role("inspector")])).toBe(false);
   });
 });

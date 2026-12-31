@@ -12,7 +12,12 @@ import {
 } from "@/components/ui/sheet";
 import { SidebarContent } from "./sidebar-content";
 
-export function MobileNav() {
+export function MobileNav({
+  content = (close) => <SidebarContent onNavigate={close} />,
+}: {
+  /** Isi laci; bawaan menu prototipe. */
+  content?: (close: () => void) => React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -34,7 +39,7 @@ export function MobileNav() {
         <SheetDescription className="sr-only">
           Navigasi menu proyek
         </SheetDescription>
-        <SidebarContent onNavigate={() => setOpen(false)} />
+        {content(() => setOpen(false))}
       </SheetContent>
     </Sheet>
   );

@@ -105,7 +105,8 @@ export interface DashboardModel {
     currentWeek: number;
   };
   curve: CurvePoint[];
-  todayX: number;
+  /** null = hari ini di luar periode kontrak, penanda tidak digambar. */
+  todayX: number | null;
   /** Awal berlakunya versi kontrak baru pada sumbu minggu. */
   contractChanges?: { x: number; label: string }[];
   closedX: number | null;
@@ -308,7 +309,10 @@ export function buildDashboard(
       currentWeek: Math.min(durationWeeks, Math.ceil(elapsedDays / 7)),
     },
     curve,
-    todayX: weekPositionAtEndOf(startDate, referenceDate),
+    todayX:
+      referenceDate < startDate || referenceDate > endDate
+        ? null
+        : weekPositionAtEndOf(startDate, referenceDate),
     closedX: official ? closedWeek : null,
     delayed,
     delayedBasis: official ? "resmi" : "sementara",

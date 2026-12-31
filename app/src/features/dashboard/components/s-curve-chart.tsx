@@ -361,17 +361,19 @@ export function SCurveChart({
                   axisLine={false}
                   width={52}
                 />
-                <ReferenceLine
-                  x={model.todayX}
-                  stroke="var(--muted-foreground)"
-                  strokeDasharray="2 3"
-                  label={{
-                    value: "Hari ini",
-                    position: "insideTopRight",
-                    fill: "var(--muted-foreground)",
-                    fontSize: 12,
-                  }}
-                />
+                {model.todayX === null ? null : (
+                  <ReferenceLine
+                    x={model.todayX}
+                    stroke="var(--muted-foreground)"
+                    strokeDasharray="2 3"
+                    label={{
+                      value: "Hari ini",
+                      position: "insideTopRight",
+                      fill: "var(--muted-foreground)",
+                      fontSize: 12,
+                    }}
+                  />
+                )}
                 {(model.contractChanges ?? []).map((c) => (
                   <ReferenceLine
                     key={`${c.x}-${c.label}`}

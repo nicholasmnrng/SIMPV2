@@ -253,7 +253,9 @@ test("Cache hanya berisi aset statis publik; tanpa koneksi tampil halaman umum",
   await ani.screenshot({ path: `${SHOT_DIR}/tanpa-koneksi-360.png` });
   await context.setOffline(false);
   await expect(ani).toHaveURL(/\/akun$/);
-  await expect(ani.getByText("Ani Inspector")).toBeVisible();
+  await expect(
+    ani.getByRole("heading", { name: "Ani Inspector" }),
+  ).toBeVisible();
 });
 
 test("Pembaruan ditahan sampai isian tersimpan, lalu memuat versi baru", async () => {
@@ -380,7 +382,9 @@ test("Isian akun lama tidak tercatat atas nama akun baru di tab lain", async () 
   await second.getByLabel("Email").fill(mail("tl"));
   await second.getByLabel("Kata sandi").fill(TEST_PASSWORD);
   await second.getByRole("button", { name: "Masuk" }).click();
-  await expect(second.getByText("Rina Team Leader")).toBeVisible();
+  await expect(
+    second.getByRole("heading", { name: "Rina Team Leader" }),
+  ).toBeVisible();
   await notes(ani).fill("Milik Ani");
   await expect(status(ani)).toContainText(
     "Akun di perangkat ini sudah berganti",

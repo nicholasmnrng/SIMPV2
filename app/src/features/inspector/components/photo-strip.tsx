@@ -85,7 +85,7 @@ export function PhotoStrip({
         {photos.map((p) => (
           <li
             key={p.id}
-            className="relative size-[72px] overflow-hidden rounded-md border"
+            className="relative size-[72px] overflow-hidden rounded-md border lg:h-[120px] lg:w-40"
           >
             <button
               type="button"

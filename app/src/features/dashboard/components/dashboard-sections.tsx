@@ -7,6 +7,8 @@ import { ReviewQueue } from "./review-queue";
 interface DashboardSectionsProps {
   slug: string;
   queue: readonly QueueEntry[];
+  /** Pengganti antrean Team Leader, misalnya pemeriksaan teknis Engineer. */
+  review?: React.ReactNode;
   chart: React.ReactNode;
   delayed: React.ReactNode;
   docs: React.ReactNode;
@@ -19,14 +21,17 @@ interface DashboardSectionsProps {
 export function DashboardSections({
   slug,
   queue,
+  review,
   chart,
   delayed,
   docs,
 }: DashboardSectionsProps) {
-  const hasQueue = queue.length > 0;
+  const hasQueue = review !== undefined || queue.length > 0;
   return (
     <div className="grid gap-3 sm:gap-4 lg:grid-cols-3 lg:items-start">
-      {hasQueue ? (
+      {review !== undefined ? (
+        <div className="min-w-0 lg:col-start-3 lg:row-start-1">{review}</div>
+      ) : hasQueue ? (
         <Panel
           id="antrean"
           title="Periksa laporan"

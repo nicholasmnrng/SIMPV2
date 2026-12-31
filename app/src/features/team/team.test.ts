@@ -271,6 +271,80 @@ describe("riwayat tim", () => {
     ).toBe("Status proyek Aktif → Arsip");
   });
 
+  it.each([
+    [
+      "contract.identity",
+      { revision: 2 },
+      "Identitas kontrak disimpan (revisi 2)",
+    ],
+    [
+      "rab.import",
+      { file_name: "RAB.xlsx", items: 8, revision: 1 },
+      "RAB diimpor dari RAB.xlsx (8 pekerjaan, revisi 1)",
+    ],
+    [
+      "schedule.save",
+      { items: 8, weeks: 5, revision: 3 },
+      "Jadwal disimpan (8 pekerjaan, 5 minggu, revisi 3)",
+    ],
+    [
+      "contract.baseline",
+      { version_no: 1, items: 8, weeks: 5 },
+      "Kontrak awal dan jadwal dibekukan sebagai dasar (versi 1, 8 pekerjaan, 5 minggu)",
+    ],
+    [
+      "contract.activate",
+      {
+        kind: "addendum",
+        number: "ADD-01",
+        version_no: 2,
+        effective_date: "2026-12-23",
+      },
+      "Kontrak versi 2 diaktifkan dari addendum ADD-01, berlaku 23 Des 2026",
+    ],
+    [
+      "contract.change_discard",
+      { kind: "cco", number: "" },
+      "Draf usulan CCO dibatalkan",
+    ],
+    [
+      "recap.issue",
+      { month_no: 1, version_no: 1 },
+      "Rekap bulan 1 diterbitkan (versi 1)",
+    ],
+    [
+      "document.settings",
+      { kind: "jadwal", revision: 1 },
+      "Kop dan penandatangan Time Schedule disimpan (revisi 1)",
+    ],
+    [
+      "document.issue",
+      { kind: "harian", period: "2026-12-23", revision_no: 1 },
+      "Laporan harian 23 Des 2026 diterbitkan (revisi 1)",
+    ],
+    [
+      "document.issue",
+      { kind: "mingguan", period: "5", revision_no: 2 },
+      "Laporan Minggu 5 diterbitkan (revisi 2)",
+    ],
+    // Data rusak atau kejadian baru: tetap menyebut bagiannya, tanpa menebak rincian.
+    ["rab.save", null, "RAB disimpan"],
+    ["contract.other", {}, "Perubahan pada kontrak tercatat"],
+  ])(
+    "kejadian %s dijelaskan dari data audit",
+    (operation, changes, summary) => {
+      expect(
+        describeEvent({
+          id: 4,
+          operation,
+          reason: null,
+          occurred_at: "2026-12-23T07:05:00Z",
+          changes,
+        }).summary,
+      ).toBe(summary);
+    },
+  );
+
   it("waktu kejadian mengikuti zona proyek", () => {
     expect(formatEventTime("2026-12-23T07:05:00Z", "Asia/Jakarta")).toContain(
       "14.05",

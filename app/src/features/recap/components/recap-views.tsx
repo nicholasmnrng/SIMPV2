@@ -67,7 +67,7 @@ async function ProjectHead({ index }: { index: RecapIndex }) {
       current="laporan"
     />
   ) : (
-    <OwnerHeader project={project} current="laporan" />
+    <OwnerHeader project={project} />
   );
 }
 
@@ -99,9 +99,7 @@ const Empty = ({ children }: { children: string }) => (
 
 function notReady(state: Exclude<OfficialState, { kind: "ok" }>) {
   return state.kind === "not-started" ? (
-    <OwnerNote project={state.project} current="laporan">
-      {OWNER_NOT_STARTED}
-    </OwnerNote>
+    <OwnerNote project={state.project}>{OWNER_NOT_STARTED}</OwnerNote>
   ) : (
     stateNotice(state.kind)
   );

@@ -20,7 +20,9 @@ export async function NewProjectView() {
     );
   return (
     <div className="flex flex-col gap-4">
-      <BackLink href="/akun">Proyek saya</BackLink>
+      <BackLink href="/akun" className="lg:hidden">
+        Proyek saya
+      </BackLink>
       <section
         aria-labelledby="judul-proyek-baru"
         className="rounded-lg border bg-card p-4"

@@ -1,7 +1,7 @@
 import { AppHeader } from "@/components/app-shell/app-header";
 
-/** Tata letak halaman akun (masuk, proyek saya) di luar shell proyek. */
-export default function AccountLayout({ children }: LayoutProps<"/">) {
+/** Halaman masuk: tanpa sidebar karena belum ada pengguna. */
+export default function SignInLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <AppHeader />
