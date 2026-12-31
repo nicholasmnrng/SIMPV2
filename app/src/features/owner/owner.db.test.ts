@@ -3,8 +3,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  addMember,
   approveDay,
   cleanup,
+  createProject,
   type Db,
   removeProjectFiles,
   runTag,
@@ -24,6 +26,7 @@ describe("bacaan resmi Owner", () => {
   const clients: Record<string, Db> = {};
   let userIds: Record<string, string> = {};
   let project = "";
+  let draft = "";
   let item = "";
   const days = requiredDays(1);
   const [first = "", second = "", revised = ""] = days;
@@ -90,7 +93,49 @@ describe("bacaan resmi Owner", () => {
 
   afterAll(async () => {
     await removeProjectFiles(admin, project);
-    await cleanup(admin, [project], Object.values(userIds));
+    await cleanup(
+      admin,
+      [project, draft].filter(Boolean),
+      Object.values(userIds),
+    );
+  });
+
+  it("identitas kontrak hanya dikirim setelah ada versi yang berlaku", async () => {
+    const identity = {
+      location: "Kabupaten Uji",
+      agency: "Dinas Uji",
+      consultant: "Konsultan Uji",
+      contractor: "Kontraktor Uji",
+    };
+    draft = await createProject(admin, `OWD-${tag}`, "Proyek Draf Uji");
+    await addMember(admin, {
+      project_id: draft,
+      user_id: userIds.oka ?? "",
+      role: "owner",
+      active_from: start,
+    });
+    const filled = await admin
+      .from("contracts")
+      .update(identity)
+      .eq("project_id", draft)
+      .select("id");
+    expect(filled.data).toHaveLength(1);
+
+    const hidden = await as("oka").rpc("get_official_overview", {
+      p_project: draft,
+    });
+    expect(hidden.error).toBeNull();
+    expect(hidden.data).toMatchObject({ contract: null, versions: [] });
+    for (const value of Object.values(identity))
+      expect(JSON.stringify(hidden.data)).not.toContain(value);
+
+    const active = await as("oka").rpc("get_official_overview", {
+      p_project: project,
+    });
+    expect(active.data).toMatchObject({
+      contract: identity,
+      versions: [{ version_no: 1 }],
+    });
   });
 
   it("ringkasan hanya memuat minggu disahkan dan laporan disetujui", async () => {
