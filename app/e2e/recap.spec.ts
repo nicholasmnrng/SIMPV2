@@ -13,6 +13,7 @@ import {
   TEST_PASSWORD,
   testCalendar,
 } from "../src/shared/supabase/test-support";
+import { readXlsx } from "../src/shared/xlsx/read-xlsx";
 import { shotDir } from "./shots";
 
 /** T11: rekap mingguan dan bulanan, batas bulan dan koreksi setelah terbit (U07). */
@@ -185,6 +186,20 @@ test("bulan ditahan sampai minggu lintas batas disahkan, lalu diterbitkan", asyn
   await expect(page.getByText("Terbit", { exact: true })).toBeVisible();
   await expect(summary(page)).toContainText("Progres resmi");
   await shots(page, "bulan-terbit");
+
+  // T12: nilai kontrak uji tidak sama dengan RAB, jadi dokumennya ditahan (EX-02).
+  await expect(page.getByRole("region", { name: "Dokumen" })).toContainText(
+    "dari hasil hitung RAB dan pajak",
+  );
+  const file = await page.request.get(`${BASE}/dokumen/bulanan/1?format=xlsx`);
+  const cells = [
+    ...readXlsx(await file.body())
+      .sheet("B1")
+      .rows.values(),
+  ]
+    .flatMap((r) => [...r.values()])
+    .map((v) => (v.kind === "number" ? Number(v.raw) : NaN));
+  expect(cells.some((v) => Math.abs(v - 50.5) < 1e-9)).toBe(true);
 });
 
 test("angka minggu dan bulan sama dengan dashboard", async ({ browser }) => {

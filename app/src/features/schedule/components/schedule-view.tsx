@@ -4,6 +4,7 @@ import {
   lockedNote,
   stateNotice,
 } from "@/features/rab/components/contract-views";
+import { DocumentPanel } from "@/features/documents/components/document-panel";
 import { identityActivationIssues } from "@/features/rab/contract-input";
 import { loadProjectRealization } from "@/features/measurement/measurement";
 import { loadSchedule } from "../plan";
@@ -81,6 +82,9 @@ export async function ScheduleView({ code }: { code: string }) {
         basis={plan.basis}
         blockers={identityActivationIssues(d.identity)}
       />
+      {frozen ? (
+        <DocumentPanel code={code} kind="jadwal" period="terkini" />
+      ) : null}
     </div>
   );
 }

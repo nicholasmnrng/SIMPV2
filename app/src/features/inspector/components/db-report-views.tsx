@@ -6,6 +6,7 @@ import {
   Hourglass,
 } from "lucide-react";
 import Link from "next/link";
+import { DocumentPanel } from "@/features/documents/components/document-panel";
 import { Header, stateNotice } from "@/features/rab/components/contract-views";
 import {
   loadReportMonth,
@@ -523,6 +524,14 @@ export async function ReportDayView({
         <div className="rounded-lg border bg-card px-4 py-1">
           <ReportPreview report={report} context={d.context} />
         </div>
+        {d.viewingOld && !version.inUse ? null : (
+          <DocumentPanel
+            code={code}
+            kind="harian"
+            period={d.date}
+            versionNo={version.no}
+          />
+        )}
         {footer}
         {!d.access.isTeamLeader || d.viewingOld ? null : report.status ===
           "menunggu-persetujuan" ? (

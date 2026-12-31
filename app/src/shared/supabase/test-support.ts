@@ -403,6 +403,13 @@ export async function removeProjectFiles(
         .from(bucket)
         .remove([...new Set(data.map((p) => p.path))]);
   }
+  for (const bucket of ["dokumen-logo", "dokumen-terbit"]) {
+    const { data } = await db.storage.from(bucket).list(projectId);
+    if (data?.length)
+      await db.storage
+        .from(bucket)
+        .remove(data.map((f) => `${projectId}/${f.name}`));
+  }
 }
 
 export interface SeedItem {
@@ -429,6 +436,8 @@ export async function seedActiveProject(
     items: readonly SeedItem[];
     /** Target jadwal per minggu untuk setiap pekerjaan; bawaan 100% minggu 1. */
     targets?: Record<number, number>;
+    /** Nilai kontrak termasuk pajak 11%; bawaan sengaja tidak cocok dengan RAB. */
+    officialValue?: number;
   },
 ): Promise<{
   projectId: string;
@@ -458,7 +467,11 @@ export async function seedActiveProject(
     .slice(0, 10);
   const version = await admin
     .from("contract_versions")
-    .update({ start_date: input.start, end_date: end })
+    .update({
+      start_date: input.start,
+      end_date: end,
+      official_value: input.officialValue,
+    })
     .eq("project_id", projectId)
     .select("id")
     .single();

@@ -12,6 +12,8 @@ Rancangan T02. Konfirmasi melalui diagram relasi, migrasi SQL dan tes pada datab
 | measurement_periods, approvals, measured_items, allocations | Pengesahan berversi per periode. Simpan versi harian sumber dan dasar kontrak. Satu versi sah. Alokasi per batas periode harus sama dengan volume yang disahkan untuk tiap item. |
 | contract_changes, contract_change_files, measurement_version_parts | Dokumen CCO, addendum dan revisi jadwal terhadap versi dasar; terkunci setelah dicatat. Aktivasi membuat versi kontrak bertanggal (satu per tanggal) dan jadwalnya dalam satu transaksi. Laporan menunjuk versi yang berlaku pada tanggalnya. Hasil ukur minggu peralihan dibagi eksplisit per versi (K4 usulan). |
 | monthly_recaps, monthly_recap_sources | Rekap bulanan terbit, berversi dan tidak diubah. Menyimpan rentang, kontrak penutup dan daftar pengesahan mingguan sumber, bukan angka; angka dihitung dari alokasi sumber itu. Versi pengganti wajib beralasan. Owner membaca lewat fungsi tanpa alasan koreksi. |
+| document_settings | Kop, logo, pejabat dan urutan tanda tangan per proyek dan jenis dokumen, dengan nomor revisi. Hanya tim internal yang membaca. |
+| publications | Dokumen terbit per jenis, periode dan revisi: sumber, versi kontrak, salinan pengaturan, sidik berkas dan alasan. Tidak pernah diubah. Berkas di bucket dokumen-terbit hanya ditulis server. |
 | publications, audit_events | Arsip keluaran menyimpan sumber, versi template dan berkas. Catat pelaku, operasi, waktu, alasan, perubahan penting dan ID operasi unik. |
 
 Volume dan target memakai numeric dengan 6 desimal, harga 2, hasil kali minimal 8. Tetapkan presisi total dari nilai maksimum uji. Tanggal laporan memakai date menurut zona proyek. Waktu kejadian memakai timestamptz.

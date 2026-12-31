@@ -878,6 +878,49 @@ export type Database = {
           },
         ];
       };
+      document_settings: {
+        Row: {
+          content: NonNullable<Json>;
+          kind: Database["public"]["Enums"]["document_kind"];
+          project_id: string;
+          revision: number;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          content: NonNullable<Json>;
+          kind: Database["public"]["Enums"]["document_kind"];
+          project_id: string;
+          revision?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          content?: NonNullable<Json>;
+          kind?: Database["public"]["Enums"]["document_kind"];
+          project_id?: string;
+          revision?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "document_settings_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_settings_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       item_versions: {
         Row: {
           code: string;
@@ -1615,6 +1658,86 @@ export type Database = {
           },
         ];
       };
+      publications: {
+        Row: {
+          contract_version_id: string;
+          file_name: string;
+          id: string;
+          issued_at: string;
+          issued_by: string | null;
+          issued_name: string;
+          kind: Database["public"]["Enums"]["document_kind"];
+          pdf_sha256: string;
+          period: string;
+          project_id: string;
+          reason: string | null;
+          revision_no: number;
+          settings: NonNullable<Json>;
+          source_id: string;
+          template_version: string;
+          xlsx_sha256: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          contract_version_id: string;
+          file_name: string;
+          id: string;
+          issued_at?: string;
+          issued_by?: string | null;
+          issued_name: string;
+          kind: Database["public"]["Enums"]["document_kind"];
+          pdf_sha256: string;
+          period: string;
+          project_id: string;
+          reason?: string | null;
+          revision_no: number;
+          settings: NonNullable<Json>;
+          source_id: string;
+          template_version: string;
+          xlsx_sha256: string;
+        };
+        Update: {
+          contract_version_id?: string;
+          file_name?: string;
+          id?: string;
+          issued_at?: string;
+          issued_by?: string | null;
+          issued_name?: string;
+          kind?: Database["public"]["Enums"]["document_kind"];
+          pdf_sha256?: string;
+          period?: string;
+          project_id?: string;
+          reason?: string | null;
+          revision_no?: number;
+          settings?: NonNullable<Json>;
+          source_id?: string;
+          template_version?: string;
+          xlsx_sha256?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "publications_contract_version_id_project_id_fkey";
+            columns: ["contract_version_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_versions";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "publications_issued_by_fkey";
+            columns: ["issued_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "publications_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       work_items: {
         Row: {
           created_at: string;
@@ -1702,7 +1825,12 @@ export type Database = {
         Args: { p_project: string };
         Returns: undefined;
       };
+      can_edit_documents: { Args: { p_project: string }; Returns: boolean };
       can_read_approved_photo: { Args: { p_path: string }; Returns: boolean };
+      can_read_document_file: {
+        Args: { p_bucket: string; p_path: string };
+        Returns: boolean;
+      };
       can_see_profile: { Args: { p_target: string }; Returns: boolean };
       can_use_contract_file: {
         Args: { p_action: string; p_path: string };
@@ -1773,6 +1901,10 @@ export type Database = {
           period_start: string;
           version_id: string;
         }[];
+      };
+      contract_value_difference: {
+        Args: { p_version: string };
+        Returns: number;
       };
       contract_version_at: {
         Args: { p_date: string; p_project: string };
@@ -1908,10 +2040,15 @@ export type Database = {
         Args: { p_date: string; p_project: string };
         Returns: Json;
       };
+      get_approved_reports: {
+        Args: { p_from: string; p_project: string; p_to: string };
+        Returns: Json;
+      };
       get_contract_basis: {
         Args: { p_project: string; p_version: string };
         Returns: Json;
       };
+      get_document_context: { Args: { p_project: string }; Returns: Json };
       get_item_totals: {
         Args: { p_date: string; p_project: string };
         Returns: {
@@ -2070,6 +2207,34 @@ export type Database = {
         Returns: string;
       };
       profile_name: { Args: { p_id: string }; Returns: string };
+      publication_source: {
+        Args: {
+          p_kind: Database["public"]["Enums"]["document_kind"];
+          p_project: string;
+          p_source: string;
+        };
+        Returns: {
+          period: string;
+          version_id: string;
+        }[];
+      };
+      publish_document: {
+        Args: {
+          p_expected_revision: number;
+          p_file_name: string;
+          p_id: string;
+          p_kind: Database["public"]["Enums"]["document_kind"];
+          p_pdf_sha256: string;
+          p_period: string;
+          p_project: string;
+          p_reason: string;
+          p_settings_revision: number;
+          p_source: string;
+          p_template: string;
+          p_xlsx_sha256: string;
+        };
+        Returns: number;
+      };
       record_contract_change: {
         Args: {
           p_change: string;
@@ -2128,6 +2293,16 @@ export type Database = {
       };
       save_daily_recap: {
         Args: { p_expected_version: number; p_recap: Json; p_revision: string };
+        Returns: number;
+      };
+      save_document_settings: {
+        Args: {
+          p_content: Json;
+          p_expected_revision: number;
+          p_kind: Database["public"]["Enums"]["document_kind"];
+          p_operation_id: string;
+          p_project: string;
+        };
         Returns: number;
       };
       save_measurement: {
@@ -2242,6 +2417,7 @@ export type Database = {
       contract_version_status: "draf" | "aktif";
       daily_status:
         "draf" | "menunggu-persetujuan" | "perlu-revisi" | "disetujui";
+      document_kind: "harian" | "mingguan" | "bulanan" | "jadwal";
       plan_status: "draf" | "acuan";
       project_role: "team_leader" | "inspector" | "engineer" | "owner";
       project_status: "draf" | "aktif" | "arsip";
@@ -2383,6 +2559,7 @@ export const Constants = {
         "perlu-revisi",
         "disetujui",
       ],
+      document_kind: ["harian", "mingguan", "bulanan", "jadwal"],
       plan_status: ["draf", "acuan"],
       project_role: ["team_leader", "inspector", "engineer", "owner"],
       project_status: ["draf", "aktif", "arsip"],

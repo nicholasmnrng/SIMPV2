@@ -11,6 +11,7 @@ import Link from "next/link";
 import type * as React from "react";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DocumentPanel } from "@/features/documents/components/document-panel";
 import { ReportTabs } from "@/features/measurement/components/report-tabs";
 import { versionLabel } from "@/features/measurement/official";
 import {
@@ -402,6 +403,9 @@ export async function WeekRecapView({
         {...labels}
       />
       <Items recap={d.recap} {...labels} />
+      {shown.active ? (
+        <DocumentPanel code={code} kind="mingguan" period={String(weekNo)} />
+      ) : null}
       <Versions
         items={d.versions.map((v) => ({
           no: v.versionNo,
@@ -630,6 +634,9 @@ export async function MonthRecapView({
       />
       {shown ? null : <Publish d={d} href={href} />}
       <Items recap={d.recap} {...labels} />
+      {shown === (latest ?? null) ? (
+        <DocumentPanel code={code} kind="bulanan" period={String(month)} />
+      ) : null}
       <Panel title="Sumber" titleId="judul-sumber">
         {d.sources.length ? (
           <ul className="flex flex-wrap gap-x-5 px-4 py-1">

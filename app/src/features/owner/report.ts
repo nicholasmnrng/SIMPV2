@@ -24,7 +24,7 @@ const flag = (v: unknown, k: string) => {
 };
 
 /** jsonb get_approved_report → isi versi laporan. */
-function parseContent(d: unknown): RevisionContent {
+export function parseContent(d: unknown): RevisionContent {
   return {
     condition: maybe(d, "condition"),
     condition_reason: str(d, "condition_reason"),

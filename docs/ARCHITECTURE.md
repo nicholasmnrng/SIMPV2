@@ -8,6 +8,7 @@ Aplikasi baru di app/. Target sementara Vercel dan Supabase. Usulan Next.js App 
 - app/supabase/migrations/ menyimpan urutan SQL. Usulan memakai Supabase client bertipe, Auth dan Storage privat. Satu pengelola skema melalui migrasi SQL. Prisma ditunda agar tidak muncul dua riwayat skema. Tinjau kembali bila ada kebutuhan terukur.
 - Gunakan satu transaksi database untuk operasi yang mengubah beberapa tabel. Layanan server menerima input tervalidasi, memeriksa peran lalu memanggil fungsi transaksi. Dashboard, grafik dan ekspor membaca versi hasil yang sama.
 - Ekspor dan foto melewati adapter. Uji file master dan dokumen terpanjang di lingkungan pratinjau yang diizinkan. Ukur durasi, memori, ukuran dan kesetiaan hasil. Pilih renderer PDF setelah bukti uji. Jika perlu proses asinkron, catat keputusan dan batas waktu layanan.
+- Keputusan T12: PDF ditulis `pdfkit` di server, proses sinkron. Terberat yang diuji di komputer lokal (320 pekerjaan, 58 minggu): Time Schedule 18 halaman sekitar 1 detik; workbook 58 sheet mingguan sekitar 9 detik dan 3,4 MB; memori proses 270 MB. Ukur ulang di lingkungan pratinjau sebelum rilis.
 
 ## PWA
 T01 siapkan manifest, ikon lokal orisinal, nama SIMP, start URL dan mode standalone. T13 uji instalasi, peluncuran, update serta perilaku jaringan. Cache hanya aset statis publik terpilih. Hindari cache bersama untuk API, data pribadi, unduhan atau foto. Perbarui aplikasi setelah draf aman. Tampilkan kapan data benar-benar tersimpan.

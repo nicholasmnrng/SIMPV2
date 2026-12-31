@@ -7,6 +7,7 @@ import { CurvePanel } from "@/features/dashboard/components/curve-panel";
 import { ProgressSummary } from "@/features/dashboard/components/progress-summary";
 import { ProjectMeta } from "@/features/dashboard/components/project-header";
 import { RecentDocs } from "@/features/dashboard/components/recent-docs";
+import { DocumentPanel } from "@/features/documents/components/document-panel";
 import { ReportPreview } from "@/features/inspector/components/report-preview";
 import { ReportStatusBadge } from "@/features/inspector/components/report-status";
 import { ReportTabs } from "@/features/measurement/components/report-tabs";
@@ -34,7 +35,7 @@ export function OwnerHeader({
   current,
 }: {
   project: OwnerProject;
-  current: "dashboard" | "laporan";
+  current: "dashboard" | "laporan" | "dokumen";
 }) {
   const base = ownerBase(project);
   const tab = (href: string, label: string, active: boolean) => (
@@ -58,6 +59,7 @@ export function OwnerHeader({
         {tab("/akun", "← Proyek saya", false)}
         {tab(`${base}/dashboard`, "Ringkasan resmi", current === "dashboard")}
         {tab(`${base}/laporan`, "Laporan", current === "laporan")}
+        {tab(`${base}/dokumen`, "Dokumen", current === "dokumen")}
       </nav>
     </header>
   );
@@ -69,7 +71,7 @@ export function OwnerNote({
   children,
 }: {
   project: OwnerProject;
-  current: "dashboard" | "laporan";
+  current: "dashboard" | "laporan" | "dokumen";
   children: React.ReactNode;
 }) {
   return (
@@ -229,6 +231,7 @@ export async function OwnerDayView({
       <div className="rounded-lg border bg-card px-4 py-1">
         <ReportPreview report={report} context={context} />
       </div>
+      <DocumentPanel code={code} kind="harian" period={date} />
     </div>
   );
 }

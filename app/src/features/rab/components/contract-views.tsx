@@ -85,9 +85,11 @@ export function Header({
 }: {
   d: Pick<ContractData, "canEdit"> & {
     project: Pick<ContractData["project"], "code" | "name">;
-    version: Pick<ContractData["version"], "label" | "versionNo">;
+    /** null = halaman yang tidak terikat satu versi kontrak. */
+    version: Pick<ContractData["version"], "label" | "versionNo"> | null;
   };
-  current: "dashboard" | "kontrak" | "rab" | "jadwal" | "cco" | "laporan";
+  current:
+    "dashboard" | "kontrak" | "rab" | "jadwal" | "cco" | "laporan" | "dokumen";
 }) {
   const base = `/akun/proyek/${encodeURIComponent(d.project.code)}`;
   const tab = (href: string, label: string, active: boolean) => (
@@ -109,6 +111,7 @@ export function Header({
         <h1 className="text-lg font-semibold">{d.project.name}</h1>
         {current === "dashboard" ||
         current === "laporan" ||
+        current === "dokumen" ||
         current === "cco" ? null : d.canEdit ? (
           <StatusBadge tone="info">Draf • dapat diubah</StatusBadge>
         ) : (
@@ -118,7 +121,10 @@ export function Header({
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        {d.project.code} • {d.version.label} (versi {d.version.versionNo})
+        {d.project.code}
+        {d.version
+          ? ` • ${d.version.label} (versi ${d.version.versionNo})`
+          : ""}
       </p>
       <nav aria-label="Bagian proyek" className="flex flex-wrap gap-4 border-b">
         {tab("/akun", "← Proyek saya", false)}
@@ -128,6 +134,7 @@ export function Header({
         {tab(`${base}/jadwal`, "Jadwal", current === "jadwal")}
         {tab(`${base}/cco`, "CCO & Addendum", current === "cco")}
         {tab(`${base}/laporan`, "Laporan", current === "laporan")}
+        {tab(`${base}/dokumen`, "Dokumen", current === "dokumen")}
         {tab(base, "Tim proyek", false)}
       </nav>
     </header>

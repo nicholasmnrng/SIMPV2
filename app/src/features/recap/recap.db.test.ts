@@ -21,6 +21,9 @@ import { dbNumberToInput } from "@/features/rab/contract-input";
 import { plainToScaled } from "@/features/rab/import/cells";
 import { VOLUME_DP } from "@/features/rab/decimal";
 import type { RabRow } from "@/features/rab/types";
+import { sampleHead } from "@/features/documents/fixtures";
+import { columnIndex } from "@/features/documents/sheet";
+import { progressSheet } from "@/features/documents/templates/progress";
 import { buildRecap, monthScope, splitMonth, type VolumePart } from "./recap";
 
 const admin = serviceClient();
@@ -420,6 +423,7 @@ describe("rekap bulanan dengan perubahan kontrak di tengah bulan", () => {
       .in("approval_id", sources);
     return {
       contract,
+      rows,
       sources: sources.sort(),
       recap: buildRecap({ rows }, before, during),
       allocated: parts.reduce((s, p) => s + p.volume, 0n),
@@ -572,6 +576,35 @@ describe("rekap bulanan dengan perubahan kontrak di tengah bulan", () => {
     expect(v1.recap.outside).toBe(0);
     expect(v1.allocated).toBe(790_000_000n);
     expect(v1.allocated).toBe(v1.measured);
+
+    // T12: laporan bulanan memuat bagian bulan 1 saja, dengan volume addendum.
+    const sheet = progressSheet({
+      kind: "bulanan",
+      head: sampleHead(),
+      rows: v1.rows,
+      period: {
+        sheet: "B1",
+        no: 1,
+        week: 5,
+        month: 1,
+        start: "",
+        end: "",
+        dayNo: 31,
+        totalDays: 120,
+        before: new Map(v1.recap.rows.map((r) => [r.id, r.before])),
+        during: new Map(v1.recap.rows.map((r) => [r.id, r.during])),
+        previous: null,
+        target: null,
+        mark: null,
+      },
+    });
+    const line = sheet.cells.get(18);
+    const shown = (column: string) => {
+      const v = line?.get(columnIndex(column))?.value;
+      return v && "n" in v ? Number(v.n) / 10 ** v.dp : null;
+    };
+    expect(["H", "M", "O", "Q"].map(shown)).toEqual([1200, 0, 650, 650]);
+    expect(shown("R")).toBeCloseTo((650 / 1200) * 100, 8);
 
     await approveDay(tl, project, requiredDays(2)[0] ?? "", { [item]: "80" });
     for (const week of [2, 3, 4, 5]) await seal(week, "Koreksi volume", "80");

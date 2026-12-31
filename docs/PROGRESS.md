@@ -1,12 +1,12 @@
 # Catatan pengerjaan SIMP 2.0
-Status terkini: T10 dan T11 selesai dan lulus review akhir pengguna (2026-12-31), di-commit terpisah ke master. Detail: docs/history/T10.md dan T11.md.
+Status terkini: T12 selesai, perbaikan review independen dikerjakan dan di-push (2026-12-31). T10 dan T11 sudah di-push. Detail: docs/history/T12.md.
 
-- T10: `/` mengikuti sesi, Proyek Saya → dashboard sesuai peran dari Supabase. Simulasi tetap di `/proyek/...`. T11: rekap mingguan per versi, rekap bulanan terbit berversi, koreksi setelah terbit.
-- Uji: Vitest 278/278, test:db:reset 95/95, lint, typecheck, format:check, build lulus; Playwright terkait 105/105. Screenshot docs/review/T10/ dan T11/.
+- T12: Excel dan PDF harian, mingguan, bulanan dan Time Schedule dari satu templat; kop dan pejabat per jenis laporan; terbitan diarsipkan berversi; lampiran tenaga kerja, material, kendala dan foto. Paket baru pdfkit.
+- Uji: Vitest 309/309, test:db:reset 103/103, lint, typecheck, format:check, build lulus; Playwright terkait lulus. Contoh dan screenshot docs/review/T12/, ZIP references/T12-Review.zip. Belum diuji: cetak ke printer dan dari HP.
 - Lokal: Supabase SIMP port 553xx; stack lain (543xx) tidak disentuh. `.env.local` diisi dari `npx supabase status -o env`. Tes database memakai stack uji terpisah `simp-v2-uji` (563xx): `npm run test:db` tanpa reset, `npm run test:db:reset` membangun ulang database uji saja. `npm run db:reset` mengosongkan database demonstrasi.
-- Keputusan sementara pengguna: Team Leader menerbitkan rekap bulanan; target dan deviasi "—" dengan keterangan bila bulan berakhir di tengah minggu. Menunggu kantor: K1 mingguan; laporan hari Minggu; K4 (Team Leader mengaktifkan, berlaku surut ditahan, minggu peralihan dibagi eksplisit); K5 contoh Excel CCO.
+- Keputusan sementara pengguna: Team Leader menerbitkan rekap bulanan; target dan deviasi "—" dengan keterangan bila bulan berakhir di tengah minggu. Menunggu kantor: K1 mingguan; laporan hari Minggu; K4 (Team Leader mengaktifkan, berlaku surut ditahan, minggu peralihan dibagi eksplisit); K5 contoh Excel CCO. T12: Team Leader penerbit dokumen sementara; selisih nilai kontrak menahan penerbitan (EX-02); pembulatan hanya dari ketentuan kontrak yang dikonfigurasi dan tercatat (konfigurasinya belum dibuat).
 - Keterbatasan: addendum belum dapat menambah kelompok baru; optimasi grid 320 × 58 (T14); pemetaan kolom manual dan .xls; item pending T03 dan T06; masalah terbuka digabung berdasarkan teks dan lokasi.
 - Tindak lanjut: T13 simpan isian belum terkirim, uji HP, kamera dan GPS nyata (HTTPS). T14 zoom 200%, pembaca layar, RAB ratusan pekerjaan. T15 peringatan keluar halaman, U06–U07 menyeluruh, tinjau K1–K2 dengan kantor.
 - Keputusan pengguna K2 (2026-12-31): minggu Senin–Minggu; Senin–Sabtu wajib lengkap dan disetujui sebelum minggu disahkan (MG-03), boleh diisi belakangan; hari Minggu opsional; hari libur diisi laporan nihil (LH-09). Bulan mengikuti PG-07.
 - Hambatan: jalankan Vitest dari `C:\` (huruf besar), bukan `c:\`. Uji 320 × 58 dan foto GPS sensitif beban, jalankan sendiri.
-- File kunci: app/supabase/migrations/20261231230000 dan 233000, app/src/features/dashboard/, owner/, recap/, measurement/official.ts, app/e2e/project-dashboard.spec.ts dan recap.spec.ts. Tahap berikut: T12, menunggu permintaan pengguna.
+- File kunci: app/supabase/migrations/20270101120000_documents.sql, app/src/features/documents/ (sheet, xlsx, pdf, build, templates), app/e2e/documents.spec.ts. Tahap berikut: T13, menunggu permintaan pengguna.

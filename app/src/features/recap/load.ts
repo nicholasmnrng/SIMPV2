@@ -110,7 +110,7 @@ export async function loadRecapIndex(
   };
 }
 
-async function loadParts(
+export async function loadParts(
   supabase: Supabase,
   projectId: string,
   approvals: readonly string[],
@@ -133,7 +133,7 @@ async function loadParts(
 }
 
 /** Minggu kontrak pada satu versi, agar rekap lama tidak mengikuti kontrak baru. */
-function weeksOf(v: OfficialVersion): readonly ContractWeek[] {
+export function weeksOf(v: OfficialVersion): readonly ContractWeek[] {
   const input = contractCalendarInput(v.startDate, v.endDate);
   const built = input ? buildCalendar(input) : null;
   return built?.ok ? built.calendar.weeks : [];
