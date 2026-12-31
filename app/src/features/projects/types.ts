@@ -1,7 +1,10 @@
 export type ReportKind = "harian" | "mingguan";
 
 export type QueueStatus =
-  "menunggu-persetujuan" | "revisi-dikirim-ulang" | "menunggu-pengesahan";
+  | "menunggu-persetujuan"
+  | "revisi-dikirim-ulang"
+  | "menunggu-pengesahan"
+  | "perlu-ditinjau";
 
 export interface SimItem {
   group: string;
@@ -40,6 +43,12 @@ export interface QueueEntry {
    * (prasyarat pengesahan belum lengkap). Dihitung dari state laporan bersama.
    */
   pendingDaily?: string[];
+  /** Halaman pemeriksaan; kosong = tautan simulasi. */
+  href?: string;
+  /** Penjelasan singkat, mis. prasyarat yang belum lengkap. */
+  note?: string;
+  /** Waktu kirim menurut zona proyek; kosong = zona simulasi. */
+  submittedLabel?: string;
 }
 
 export interface DocEntry {

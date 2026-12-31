@@ -3,9 +3,9 @@ import { type NextRequest, NextResponse } from "next/server";
 import { readSupabaseEnv } from "@/shared/supabase/env";
 
 /**
- * Memperbarui sesi Supabase dan menahan halaman akun bagi pengguna yang belum
- * masuk. Hanya berjalan pada rute autentikasi; halaman prototipe simulasi T01
- * tidak tersentuh.
+ * Memperbarui sesi Supabase dan mengarahkan menurut sesi: tanpa sesi ke /masuk,
+ * dengan sesi ke Proyek Saya (/akun). Prototipe simulasi T01 (/proyek/…) memakai
+ * data peramban, terpisah dari alur ini dan tidak tersentuh.
  */
 export async function proxy(request: NextRequest) {
   const env = readSupabaseEnv();
@@ -32,13 +32,13 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
 
-  if (!user && path.startsWith("/akun")) {
+  if (!user && (path === "/" || path.startsWith("/akun"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/masuk";
     url.search = "";
     return NextResponse.redirect(url);
   }
-  if (user && path === "/masuk") {
+  if (user && (path === "/" || path === "/masuk")) {
     const url = request.nextUrl.clone();
     url.pathname = "/akun";
     url.search = "";
@@ -48,5 +48,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/masuk", "/akun/:path*"],
+  matcher: ["/", "/masuk", "/akun/:path*"],
 };

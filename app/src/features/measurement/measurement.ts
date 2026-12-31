@@ -15,7 +15,7 @@ import {
   versionsWithin,
 } from "@/features/rab/versions";
 import type { RabRow } from "@/features/rab/types";
-import { itemPaths } from "@/features/reports/daily";
+import { itemPaths } from "@/features/rab/paths";
 import type { DailyStatus } from "@/features/reports/types";
 import { currentVersion } from "@/features/reports/versions";
 import {
@@ -23,14 +23,9 @@ import {
   type ContractCalendar,
   type ContractWeek,
 } from "@/features/schedule/calendar";
-import {
-  deserializeSchedule,
-  recapWeeks,
-  scheduleBasis,
-  summarize,
-} from "@/features/schedule/engine";
 import { loadPlan, loadPlanTargets } from "@/features/schedule/plan";
 import { contractCalendarInput } from "@/features/schedule/targets";
+import { field, list, number, text } from "@/shared/json";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
 import { contractVolumes, roomFor } from "./contract-basis";
 import type { MeasuredItem, StoredRow } from "./entry";
@@ -43,12 +38,17 @@ import {
   sundayOf,
 } from "./periods";
 import {
-  addVolumes,
+  basisOfRows,
+  type ProjectProgress,
+  projectProgress,
+  type VersionBasis,
+  versionLabel,
+} from "./official";
+import {
   BASIS_UNAVAILABLE,
   basisNote,
   type OfficialBasis,
   officialByWeek,
-  projectPercent,
   type Volumes,
 } from "./progress";
 
@@ -60,13 +60,9 @@ type NotOk = Exclude<ContractState, { kind: "ok" }>;
 export const EVIDENCE_BUCKET = "bukti-ukur";
 const EVIDENCE_URL_SECONDS = 3600;
 
-const field = (v: unknown, k: string): unknown =>
-  typeof v === "object" && v !== null ? Reflect.get(v, k) : undefined;
-const text = (v: unknown) => (typeof v === "string" ? v : null);
-const number = (v: unknown) => (typeof v === "number" ? v : null);
 const toScaled = (v: string) => plainToScaled(v, VOLUME_DP) ?? 0n;
 
-function volumes(v: unknown): Volumes {
+export function volumes(v: unknown): Volumes {
   return new Map(
     Object.entries(typeof v === "object" && v !== null ? v : {}).map(
       ([id, n]) => [id, toScaled(String(n))],
@@ -106,8 +102,7 @@ export async function loadSummary(
     console.error("measurement.summary", error.code);
     return null;
   }
-  const list = field(data, "weeks");
-  const weeks = (Array.isArray(list) ? list : []).map((w: unknown) => ({
+  const weeks = list(data, "weeks").map((w) => ({
     week: number(field(w, "week")) ?? 0,
     hasDraft: field(w, "has_draft") === true,
     approvedAt: text(field(w, "approved_at")),
@@ -124,22 +119,12 @@ export async function loadSummary(
   };
 }
 
-const approvedWeeks = (s: MeasurementSummary) =>
+export const approvedWeeks = (s: MeasurementSummary) =>
   new Map(
     [...s.weeks]
       .filter(([, w]) => w.approvedAt)
       .map(([n, w]) => [n, w.volumes]),
   );
-
-const basisOf = (d: ContractData) =>
-  scheduleBasis(d.rows, {
-    status: "aktif",
-    version: d.version.label,
-    number: d.identity.documentNumber,
-    taxLabel: d.version.taxLabel,
-    taxRatePct: d.identity.taxRate,
-    officialValue: d.identity.officialValue || null,
-  });
 
 /**
  * Dasar dan nilai progres mingguan resmi, dengan perhitungan yang sama seperti
@@ -170,7 +155,7 @@ export async function loadOfficialBasis(
     percent:
       officialByWeek(
         rows,
-        basisOf({ ...contract, rows }).work,
+        basisOfRows(rows).work,
         approvedWeeks(summary),
         last.week,
       ).at(-1) ?? null,
@@ -207,7 +192,7 @@ export async function loadProjectRealization(
   if (!approved.size) return null;
   const weeks = officialByWeek(
     contract.rows,
-    basisOf(contract).work,
+    basisOfRows(contract.rows).work,
     approved,
     built.calendar.weeks.length,
   );
@@ -228,18 +213,6 @@ export async function loadProjectRealization(
   };
 }
 
-export interface ProjectProgress {
-  /** null = belum ada progres resmi (PG-04). */
-  official: number | null;
-  /** Tanggal tutup resmi terakhir. */
-  closedOn: string | null;
-  provisional: number | null;
-  target: number | null;
-  deviation: number | null;
-  /** Dasar kontrak saat resmi dan sementara memakai versi berbeda (PG-06). */
-  basis: { official: string; provisional: string } | null;
-}
-
 export interface MeasurementOverview {
   contract: ContractData;
   versions: VersionInfo[];
@@ -248,11 +221,9 @@ export interface MeasurementOverview {
   isTeamLeader: boolean;
   summary: MeasurementSummary;
   progress: ProjectProgress;
+  /** Dasar progres resmi: kontrak penutup minggu resmi terakhir (CC-06). */
+  official: VersionBasis;
 }
-
-/** Label dan nomor versi; label dapat sama antarrevisi. */
-export const versionLabel = (v: { label: string; versionNo: number }) =>
-  `${v.label} (versi ${v.versionNo})`;
 
 export type OverviewState =
   | NotOk
@@ -300,25 +271,18 @@ export async function loadOverview(code: string): Promise<OverviewState> {
   const entries = plan ? await loadPlanTargets(supabase, plan.id) : null;
   if (!entries) return { kind: "unavailable" };
 
-  const basis = basisOf(official);
-  const count = calendar.weeks.length;
-  const real = officialByWeek(
-    official.rows,
-    basis.work,
-    approvedWeeks(summary),
-    count,
-  );
-  const recap = recapWeeks(
-    summarize(basis, deserializeSchedule(entries), count),
-    real,
-    count,
-  );
-  const last = real.findLastIndex((v) => v !== null);
-  const total = [...approvedWeeks(summary).values()].reduce(
-    addVolumes,
-    new Map<string, bigint>(),
-  );
-  const current = recap[last];
+  const basis: VersionBasis = {
+    version: official.version,
+    rows: official.rows,
+    entries,
+  };
+  const { progress } = projectProgress({
+    official: basis,
+    current: contract,
+    weekEnds: calendar.weeks.map((w) => w.end),
+    approved: approvedWeeks(summary),
+    dailyAfter: summary.dailyAfter,
+  });
   return {
     kind: "ok",
     supabase,
@@ -329,28 +293,8 @@ export async function loadOverview(code: string): Promise<OverviewState> {
       today: todayInZone(contract.project.timezone),
       isTeamLeader: leader.data === true && contract.project.status === "aktif",
       summary,
-      progress: {
-        official: current?.realCum ?? null,
-        closedOn: calendar.weeks[last]?.end ?? null,
-        provisional:
-          current || summary.dailyAfter.size
-            ? projectPercent(
-                contract.rows,
-                basisOf(contract).work,
-                addVolumes(total, summary.dailyAfter),
-              )
-            : null,
-        target:
-          current?.planCum == null ? null : Number(current.planCum) / 1e10,
-        deviation: current?.dev ?? null,
-        basis:
-          official.version.id === contract.version.id
-            ? null
-            : {
-                official: versionLabel(official.version),
-                provisional: versionLabel(contract.version),
-              },
-      },
+      progress,
+      official: basis,
     },
   };
 }

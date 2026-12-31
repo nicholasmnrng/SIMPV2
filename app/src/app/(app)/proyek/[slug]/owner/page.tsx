@@ -5,7 +5,7 @@ import { InfoPopover } from "@/components/ui/info-popover";
 import { Panel } from "@/components/ui/panel";
 import { isOwnerAssigned, SIM_OWNER } from "@/config/owner-access";
 import { buildDashboard } from "@/features/dashboard/build-dashboard";
-import { ProgressSummary } from "@/features/dashboard/components/progress-summary";
+import { SimProgressSummary } from "@/features/dashboard/components/sim-dashboard";
 import { ProjectHeader } from "@/features/dashboard/components/project-header";
 import { RecentDocs } from "@/features/dashboard/components/recent-docs";
 import { SCurveChart } from "@/features/dashboard/components/s-curve-chart";
@@ -74,7 +74,7 @@ export default async function OwnerPage({
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-4 lg:px-6 lg:py-4">
       <ProjectHeader model={model} projects={options} pathSuffix="/owner" />
-      <ProgressSummary model={model} audience="owner" />
+      <SimProgressSummary model={model} audience="owner" />
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-3 lg:items-start">
         <div className="min-w-0 lg:col-span-2 lg:row-span-2">
           <Panel

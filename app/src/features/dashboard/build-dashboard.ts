@@ -30,12 +30,26 @@ export interface ProgressSnapshot {
   deviation: number;
 }
 
+/** Angka pada satu tanggal; target null = belum ada target pada tanggal itu. */
+export interface DashboardSnapshot extends Omit<
+  ProgressSnapshot,
+  "target" | "deviation"
+> {
+  target: number | null;
+  deviation: number | null;
+}
+
 export interface CurvePoint {
   /** Posisi minggu (0 = awal kontrak). */
   x: number;
   week: number | null;
   endDate: string;
-  plan: number;
+  /** null = titik di tengah minggu tanpa target jadwal. */
+  plan: number | null;
+  /** Jadwal awal, hanya bila jadwal sudah direvisi. */
+  initial?: number | null;
+  /** Target pada dasar kontrak resmi bila berbeda dari jadwal aktif (PG-06). */
+  officialTarget?: number | null;
   planWeekly: number | null;
   official: number | null;
   officialWeekly: number | null;
@@ -59,6 +73,8 @@ export interface DelayedItem {
 }
 
 export interface DocView extends DocEntry {
+  /** Foto asli; kosong pada data simulasi. */
+  url?: string;
   itemDescription: string;
 }
 
@@ -72,9 +88,15 @@ export interface DashboardModel {
   endDate: string;
   durationWeeks: number;
   contractValue: number;
+  contractNumber?: string;
+  /** Nilai kontrak dokumen; null = belum ditetapkan, undefined = data simulasi. */
+  officialValue?: number | null;
   referenceDate: string;
-  official: (ProgressSnapshot & { week: number }) | null;
-  temporary: ProgressSnapshot;
+  official: (DashboardSnapshot & { week: number }) | null;
+  /** null = belum ada laporan harian yang disetujui. */
+  temporary: DashboardSnapshot | null;
+  /** Penjelasan bila angka memakai versi kontrak yang berbeda. */
+  basisNotes?: string[];
   remaining: {
     days: number;
     totalDays: number;
@@ -84,6 +106,8 @@ export interface DashboardModel {
   };
   curve: CurvePoint[];
   todayX: number;
+  /** Awal berlakunya versi kontrak baru pada sumbu minggu. */
+  contractChanges?: { x: number; label: string }[];
   closedX: number | null;
   delayed: DelayedItem[];
   delayedBasis: "resmi" | "sementara";
@@ -93,6 +117,12 @@ export interface DashboardModel {
   thresholds: DashboardThresholds;
   queue: QueueEntry[];
   docs: DocView[];
+}
+
+/** Data simulasi selalu memiliki target dan progres sementara. */
+export interface SimDashboardModel extends DashboardModel {
+  official: (ProgressSnapshot & { week: number }) | null;
+  temporary: ProgressSnapshot;
 }
 
 function simFraction(item: SimItem, weekPos: number): number {
@@ -116,7 +146,7 @@ export function buildDashboard(
   project: SimProject,
   referenceDate: string,
   thresholds: DashboardThresholds = DEFAULT_THRESHOLDS,
-): DashboardModel {
+): SimDashboardModel {
   const { items, startDate, durationWeeks, closedWeek } = project;
   const weights = itemWeights(items);
   const endDate = addDays(startDate, durationWeeks * 7 - 1);
@@ -137,7 +167,7 @@ export function buildDashboard(
     );
 
   // Progres resmi (PG-04): hanya minggu yang sudah disahkan.
-  let official: DashboardModel["official"] = null;
+  let official: SimDashboardModel["official"] = null;
   const officialCum =
     closedWeek > 0 ? officialVolumes(closedWeek) : items.map(() => 0);
   if (closedWeek > 0) {

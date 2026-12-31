@@ -7,24 +7,17 @@ import {
   type ContractState,
   loadContract,
 } from "@/features/rab/contract";
-import { dbNumberToInput } from "@/features/rab/contract-input";
 import { isRequiredDay } from "@/features/measurement/periods";
-import type { RabRow } from "@/features/rab/types";
+import { itemPaths } from "@/features/rab/paths";
 import { isIsoDate } from "@/shared/form-state";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
-import { emptyWeather, emptyWorkforce } from "./context";
+import { toDailyReport } from "./content";
 import type { ReportSnapshot } from "./sync";
 import type {
-  Condition,
   DailyReport,
   DailyStatus,
   ItemContext,
-  IssueEntry,
-  MaterialEntry,
-  PhotoLocation,
   ReportContext,
-  WeatherCondition,
-  WeatherPeriod,
 } from "./types";
 import { currentVersion, type ReportVersion } from "./versions";
 
@@ -78,16 +71,20 @@ export interface LoadedReport extends ReportSnapshot {
   notes: ReportNote[];
 }
 
-const time = (v: string | null) => v?.slice(0, 5) ?? "";
-
-/** Kode lengkap setiap pekerjaan ("II.A.2") dari baris RAB berurutan. */
-export function itemPaths(rows: readonly RabRow[]): Map<string, string> {
-  const paths = new Map<string, string>();
-  for (const r of rows) {
-    const parent = r.parentId ? paths.get(r.parentId) : undefined;
-    paths.set(r.id, parent ? `${parent}.${r.code}` : r.code);
-  }
-  return paths;
+/** Tautan foto privat; path tanpa hak baca tidak ikut. */
+export async function signPhotos(
+  supabase: Supabase,
+  paths: readonly string[],
+): Promise<Map<string, string>> {
+  const urls = new Map<string, string>();
+  if (!paths.length) return urls;
+  const signed = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .createSignedUrls([...paths], PHOTO_URL_SECONDS);
+  if (signed.error) console.error("report.photos", signed.error.name);
+  for (const u of signed.data ?? [])
+    if (u.path && u.signedUrl) urls.set(u.path, u.signedUrl);
+  return urls;
 }
 
 /**
@@ -155,100 +152,24 @@ export async function loadSnapshot(
   const photoPaths = contributions.flatMap((c) =>
     c.daily_photos.map((p) => p.path),
   );
-  const urls = new Map<string, string>();
-  if (photoPaths.length) {
-    const signed = await supabase.storage
-      .from(PHOTO_BUCKET)
-      .createSignedUrls(photoPaths, PHOTO_URL_SECONDS);
-    if (signed.error) console.error("report.photos", signed.error.name);
-    for (const u of signed.data ?? [])
-      if (u.path && u.signedUrl) urls.set(u.path, u.signedUrl);
-  }
-
-  const weather = emptyWeather();
-  for (const w of rev.daily_weather)
-    weather[w.period as WeatherPeriod] = {
-      condition: w.condition as WeatherCondition,
-      start: time(w.start_time),
-      end: time(w.end_time),
-    };
-  const report: DailyReport = {
-    id: data.id,
-    projectSlug: project.code,
-    date: data.report_date,
-    number: `LH-${String(data.report_no).padStart(3, "0")}`,
-    status: meta.status,
-    pic,
-    condition: (rev.condition ?? "") as Condition,
-    conditionReason: rev.condition_reason,
-    activities: contributions.map((c) => ({
-      id: c.id,
-      itemCode: paths.get(c.work_item_id) ?? "—",
-      location: c.location,
-      description: c.description,
-      volume: dbNumberToInput(c.volume),
-      author: c.author_name,
-      photos: c.daily_photos
-        .slice()
-        .sort((a, b) => a.created_at.localeCompare(b.created_at))
-        .map((p) => ({
-          id: p.id,
-          name: p.name,
-          caption: p.caption,
-          dataUrl: urls.get(p.path),
-          status: "terunggah" as const,
-          attempts: 1,
-          location:
-            p.location_source && p.latitude !== null && p.longitude !== null
-              ? {
-                  latitude: p.latitude,
-                  longitude: p.longitude,
-                  accuracy: p.accuracy_m,
-                  source: p.location_source as PhotoLocation["source"],
-                }
-              : null,
-        })),
-    })),
-    workforce: {
-      ...emptyWorkforce(),
-      ...Object.fromEntries(
-        rev.daily_workforce.map((w) => [w.role_id, w.headcount]),
-      ),
+  const urls = await signPhotos(supabase, photoPaths);
+  const report = toDailyReport(
+    project.code,
+    {
+      id: data.id,
+      date: data.report_date,
+      no: data.report_no,
+      status: meta.status,
+      pic,
+      revisionReason: meta.revision_reason,
+      revisionNo: meta.revision_no,
+      submittedAt: meta.submitted_at,
+      updatedAt: meta.updated_at,
     },
-    workStart: time(rev.work_start),
-    workEnd: time(rev.work_end),
-    weather,
-    hasMaterial: rev.has_material,
-    materials: rev.daily_materials
-      .slice()
-      .sort((a, b) => a.position - b.position)
-      .map((m) => ({
-        id: `m${m.position}`,
-        name: m.name,
-        quantity: dbNumberToInput(m.quantity),
-        unit: m.unit,
-        status: (m.status ?? "") as MaterialEntry["status"],
-        reason: m.reason,
-      })),
-    hasIssue: rev.has_issue,
-    issues: rev.daily_issues
-      .slice()
-      .sort((a, b) => a.position - b.position)
-      .map((i) => ({
-        id: `i${i.position}`,
-        problem: i.problem,
-        location: i.location,
-        impact: i.impact,
-        solution: i.solution,
-        status: (i.status ?? "") as IssueEntry["status"],
-      })),
-    notes: rev.notes,
-    revisionNote: meta.revision_reason ?? undefined,
-    resubmitted: meta.revision_no > 0,
-    submittedAt: meta.submitted_at ?? undefined,
-    updatedAt: meta.updated_at,
-    history: [],
-  };
+    rev,
+    paths,
+    urls,
+  );
   return {
     reportId: data.id,
     report,

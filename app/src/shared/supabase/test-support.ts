@@ -241,7 +241,11 @@ export async function prepareActivation(db: Db, projectId: string) {
     fail("target", (await db.from("plan_targets").insert(targets)).error);
 }
 
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0xff, 0xd9]);
+/** Foto sintetis 160 × 120 (langit, tanah, pipa) agar pratinjau dapat ditampilkan. */
+const JPEG = Buffer.from(
+  "/9j/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHz/wAARCAB4AKADASIAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAUDBP/EABsQAQABBQEAAAAAAAAAAAAAAAAUAQNSY6Gi/8QAFwEBAQEBAAAAAAAAAAAAAAAAAAQDAv/EABkRAQADAQEAAAAAAAAAAAAAAAACE1EBEv/aAAwDAQACEQMRAD8AuANGYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADKVZz5UlWc+VThPb1vXxRlWc+VJVnPlU4LelfFGVZz5UlWc+VTgt6V8UZVnPlSVZz5VOC3pXxRlWc+VJVnPlU4LelfFGVZz5UlWc+VTgt6V8UZVnPlSVZz5VOC3pXxRlWc+VJVnPlU4LelfFGVZz5UlWc+VTgt6V8UZVnPlSVZz5VOC3pXxxztfona/TjFFUMTWz12Ttfona/TjCqGFs9dk7X6J2v04wqhhbPXZO1+idr9OMKoYWz12Ttfona/TjCqGFs9dk7X6J2v04wqhhbPXZO1+idr9OMKoYWz12Ttfona/TjCqGFs9dk7X6J2v04wqhhbPXZO1+idr9OMKoYWz1Si2cO1ItnDtWwk9y1V4jjGLZw7Ui2cO1bB7lp4jjGLZw7Ui2cO1bB7lp4jjGLZw7Ui2cO1bB7lp4jjGLZw7Ui2cO1bB7lp4jjGLZw7Ui2cO1bB7lp4jjGLZw7Ui2cO1bB7lp4jjGLZw7Ui2cO1bB7lp4jjGLZw7Ui2cO1bB7lp4jjGLZw7Ui2cO1bB7lp4jgA5dAAAAAAAAAAAAAAAAAAP/9k=",
+  "base64",
+);
 
 /**
  * Laporan harian lengkap yang dibuat, dikirim dan disetujui satu Team Leader
@@ -399,4 +403,190 @@ export async function removeProjectFiles(
         .from(bucket)
         .remove([...new Set(data.map((p) => p.path))]);
   }
+}
+
+export interface SeedItem {
+  code: string;
+  description: string;
+  unit: string;
+  volume: number;
+  unit_price: number;
+}
+
+/**
+ * Proyek aktif sintetis: akun per peran, kontrak 120 hari dan RAB. `people`
+ * memetakan kunci (awalan email) ke nama dan peran; tanpa peran = bukan anggota.
+ */
+export async function seedActiveProject(
+  admin: Db,
+  input: {
+    code: string;
+    name: string;
+    start: string;
+    days?: number;
+    mail: (who: string) => string;
+    people: Record<string, { name: string; role?: ProjectRole; pic?: boolean }>;
+    items: readonly SeedItem[];
+    /** Target jadwal per minggu untuk setiap pekerjaan; bawaan 100% minggu 1. */
+    targets?: Record<number, number>;
+  },
+): Promise<{
+  projectId: string;
+  userIds: Record<string, string>;
+  itemIds: string[];
+}> {
+  const must = (what: string, e: { message: string } | null) => {
+    if (e) throw new Error(`seedActiveProject ${what}: ${e.message}`);
+  };
+  const projectId = await createProject(admin, input.code, input.name);
+  const userIds: Record<string, string> = {};
+  for (const [who, p] of Object.entries(input.people)) {
+    userIds[who] = await createUser(admin, input.mail(who), p.name);
+    if (p.role)
+      await addMember(admin, {
+        project_id: projectId,
+        user_id: userIds[who],
+        role: p.role,
+        is_pic: p.pic ?? false,
+        active_from: input.start,
+      });
+  }
+  const end = new Date(
+    Date.parse(input.start) + ((input.days ?? 120) - 1) * 86_400_000,
+  )
+    .toISOString()
+    .slice(0, 10);
+  const version = await admin
+    .from("contract_versions")
+    .update({ start_date: input.start, end_date: end })
+    .eq("project_id", projectId)
+    .select("id")
+    .single();
+  must("versi", version.error);
+  const works = await admin
+    .from("work_items")
+    .insert(input.items.map(() => ({ project_id: projectId })))
+    .select("id");
+  must("pekerjaan", works.error);
+  const itemIds = (works.data ?? []).map((w) => w.id);
+  const rows = await admin.from("item_versions").insert(
+    input.items.map((item, position) => ({
+      ...item,
+      contract_version_id: version.data?.id ?? "",
+      work_item_id: itemIds[position] ?? "",
+      project_id: projectId,
+      kind: "item" as const,
+      position,
+    })),
+  );
+  must("rab", rows.error);
+  await prepareActivation(admin, projectId);
+  if (input.targets) {
+    const plan = await admin
+      .from("plans")
+      .select("id")
+      .eq("project_id", projectId)
+      .single();
+    must("jadwal", plan.error);
+    const planId = plan.data?.id ?? "";
+    must(
+      "hapus target",
+      (await admin.from("plan_targets").delete().eq("plan_id", planId)).error,
+    );
+    const priced = itemIds.filter((_, i) => input.items[i]?.unit_price);
+    must(
+      "target",
+      (
+        await admin.from("plan_targets").insert(
+          priced.flatMap((id) =>
+            Object.entries(input.targets ?? {}).map(([week, proportion]) => ({
+              plan_id: planId,
+              project_id: projectId,
+              work_item_id: id,
+              week: Number(week),
+              proportion,
+            })),
+          ),
+        )
+      ).error,
+    );
+  }
+  // Aktivasi lewat akun Administrator sementara, sama seperti di aplikasi.
+  const boss = input.mail("aktivasi");
+  const bossId = await createUser(admin, boss, "Admin Aktivasi");
+  // Tercatat di riwayat proyek: dihapus bersama akun lain setelah proyeknya.
+  userIds.aktivasi = bossId;
+  must(
+    "admin",
+    (await admin.from("profiles").update({ is_admin: true }).eq("id", bossId))
+      .error,
+  );
+  const done = await (
+    await signedInClient(boss)
+  ).rpc("set_project_status", {
+    p_project: projectId,
+    p_status: "aktif",
+    p_reason: "",
+    p_operation_id: crypto.randomUUID(),
+  });
+  must("aktivasi", done.error);
+  return { projectId, userIds, itemIds };
+}
+
+export interface SealItem {
+  id: string;
+  daily: string;
+  measured?: string;
+  reason?: string;
+  allocations?: { month: number; volume: string }[];
+}
+
+/** Isi dan sahkan hasil ukur satu minggu lewat fungsi yang sama dengan layar. */
+export async function sealWeek(
+  tl: Db,
+  projectId: string,
+  week: number,
+  items: readonly SealItem[] = [],
+  revisionReason = "",
+): Promise<string> {
+  const { data, error } = await tl
+    .rpc("save_measurement", {
+      p_project: projectId,
+      p_week: week,
+      p_expected_version: 0,
+      p_revision_reason: revisionReason,
+      p_items: items.map((i) => ({
+        work_item_id: i.id,
+        daily: i.daily,
+        measured: i.measured ?? i.daily,
+        reason: i.reason ?? "",
+        allocations: i.allocations ?? [],
+      })),
+    })
+    .single();
+  if (error) throw new Error(`sealWeek ${week} simpan: ${error.message}`);
+  const done = await tl.rpc("approve_measurement", {
+    p_approval: data.approval_id,
+    p_expected_version: data.draft_version,
+    p_operation_id: crypto.randomUUID(),
+  });
+  if (done.error) throw new Error(`sealWeek ${week}: ${done.error.message}`);
+  return data.approval_id;
+}
+
+/**
+ * Kalender uji: minggu 1 mulai Rabu (parsial), lima minggu sampai kemarin, dan
+ * batas bulan kontrak 1/2 selalu jatuh di tengah minggu 5.
+ */
+export function testCalendar() {
+  const shift = (iso: string, n: number) =>
+    new Date(Date.parse(iso) + n * 86_400_000).toISOString().slice(0, 10);
+  const today = wibDate();
+  const monday = shift(today, -((new Date(today).getUTCDay() + 6) % 7));
+  const start = shift(monday, -33);
+  const requiredDays = (week: number) =>
+    Array.from({ length: 6 }, (_, i) =>
+      shift(monday, -35 + 7 * (week - 1) + i),
+    ).filter((d) => d >= start);
+  return { today, monday, start, shift, requiredDays };
 }

@@ -22,7 +22,7 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
 type View = "kumulatif" | "mingguan" | "tabel";
-type Series = "plan" | "official" | "temporary";
+type Series = "plan" | "initial" | "official" | "temporary";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "kumulatif", label: "Kumulatif" },
@@ -33,6 +33,12 @@ const VIEWS: { id: View; label: string }[] = [
 const SERIES: { id: Series; label: string; dashed?: boolean; color: string }[] =
   [
     { id: "plan", label: "Rencana", color: "var(--chart-plan)" },
+    {
+      id: "initial",
+      label: "Jadwal awal",
+      dashed: true,
+      color: "var(--chart-weekly)",
+    },
     {
       id: "official",
       label: "Resmi",
@@ -54,6 +60,9 @@ function pointTitle(p: CurvePoint): string {
   if (p.week == null) return "Awal kontrak";
   return `Minggu ${p.week} • s.d. ${formatDateShortYear(p.endDate)}`;
 }
+
+/** Pembanding realisasi pada dasar kontrak yang sama (PG-06). */
+const targetOf = (p: CurvePoint) => p.officialTarget ?? p.plan;
 
 interface TooltipProps {
   active?: boolean;
@@ -78,7 +87,12 @@ function ChartTooltip({ active, payload, weekly }: TooltipProps) {
         ],
       ]
     : [
-        ["Rencana", formatPercent(p.plan)],
+        ...(p.plan != null
+          ? ([["Rencana", formatPercent(p.plan)]] as [string, string][])
+          : []),
+        ...(p.initial != null
+          ? ([["Jadwal awal", formatPercent(p.initial)]] as [string, string][])
+          : []),
         ...(p.official != null
           ? ([["Resmi", formatPercent(p.official)]] as [string, string][])
           : []),
@@ -87,6 +101,7 @@ function ChartTooltip({ active, payload, weekly }: TooltipProps) {
           : []),
       ];
   const actual = p.official ?? (p.week == null ? p.temporary : null);
+  const target = targetOf(p);
   return (
     <div className="min-w-48 rounded-md border bg-popover px-3 py-2 text-sm shadow-md">
       <p className="mb-1 font-medium">{pointTitle(p)}</p>
@@ -97,17 +112,24 @@ function ChartTooltip({ active, payload, weekly }: TooltipProps) {
             <dd className="tabular text-right font-medium">{v}</dd>
           </div>
         ))}
-        {!weekly && actual != null && p.x > 0 ? (
+        {!weekly && actual != null && target != null && p.x > 0 ? (
           <div className="contents">
             <dt className="text-muted-foreground">Deviasi</dt>
             <dd className="tabular text-right font-medium">
-              {formatPoints(actual - p.plan)}
+              {formatPoints(actual - target)}
             </dd>
           </div>
         ) : null}
       </dl>
     </div>
   );
+}
+
+function deviationText(p: CurvePoint): string {
+  const target = targetOf(p);
+  return p.official == null || target == null
+    ? "—"
+    : formatPoints(p.official - target, false);
 }
 
 function LegendSwatch({ color, dashed }: { color: string; dashed?: boolean }) {
@@ -162,13 +184,19 @@ export function SCurveChart({
     [curve],
   );
   const height = compact ? 240 : 300;
+  const revised = curve.some((p) => p.initial != null);
+  const series = SERIES.filter(
+    (s) =>
+      (s.id !== "temporary" || !officialOnly) &&
+      (s.id !== "initial" || revised),
+  );
 
   const lastOfficial = model.official;
   const summary = `Kurva S ${model.name}. Rencana kumulatif mencapai 100% pada minggu ${weeks}. ${
     lastOfficial
-      ? `Realisasi resmi ${formatPercent(lastOfficial.progress)} pada minggu ${lastOfficial.week}, target ${formatPercent(lastOfficial.target)}.`
+      ? `Realisasi resmi ${formatPercent(lastOfficial.progress)} pada minggu ${lastOfficial.week}, target ${lastOfficial.target === null ? "belum tersedia" : formatPercent(lastOfficial.target)}.`
       : "Belum ada realisasi resmi."
-  }${officialOnly ? "" : ` Sementara ${formatPercent(model.temporary.progress)}.`}`;
+  }${officialOnly || !model.temporary ? "" : ` Sementara ${formatPercent(model.temporary.progress)}.`}`;
 
   const toggle = (s: Series) =>
     setHidden((prev) => {
@@ -212,24 +240,22 @@ export function SCurveChart({
             <span id={`${groupId}-legend`} className="sr-only">
               Tampilkan seri
             </span>
-            {SERIES.filter((s) => !officialOnly || s.id !== "temporary").map(
-              (s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  aria-pressed={!hidden.has(s.id)}
-                  onClick={() => toggle(s.id)}
-                  className={cn(
-                    "inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-[13px] sm:gap-2 sm:px-2 sm:text-sm transition-colors hover:bg-accent pointer-coarse:min-h-10",
-                    hidden.has(s.id) &&
-                      "text-muted-foreground line-through decoration-1",
-                  )}
-                >
-                  <LegendSwatch color={s.color} dashed={s.dashed} />
-                  {s.label}
-                </button>
-              ),
-            )}
+            {series.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={!hidden.has(s.id)}
+                onClick={() => toggle(s.id)}
+                className={cn(
+                  "inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-[13px] sm:gap-2 sm:px-2 sm:text-sm transition-colors hover:bg-accent pointer-coarse:min-h-10",
+                  hidden.has(s.id) &&
+                    "text-muted-foreground line-through decoration-1",
+                )}
+              >
+                <LegendSwatch color={s.color} dashed={s.dashed} />
+                {s.label}
+              </button>
+            ))}
           </div>
         ) : view === "mingguan" ? (
           <div className="flex flex-wrap gap-3 text-sm">
@@ -285,7 +311,7 @@ export function SCurveChart({
                     {formatDateShortYear(p.endDate)}
                   </td>
                   <td className="px-3 py-1.5 text-right">
-                    {formatPercent(p.plan)}
+                    {p.plan == null ? "—" : formatPercent(p.plan)}
                   </td>
                   <td className="px-3 py-1.5 text-right">
                     {p.official == null ? (
@@ -296,11 +322,7 @@ export function SCurveChart({
                       formatPercent(p.official)
                     )}
                   </td>
-                  <td className="px-3 py-1.5 text-right">
-                    {p.official == null
-                      ? "—"
-                      : formatPoints(p.official - p.plan, false)}
-                  </td>
+                  <td className="px-3 py-1.5 text-right">{deviationText(p)}</td>
                 </tr>
               ))}
             </tbody>
@@ -350,11 +372,39 @@ export function SCurveChart({
                     fontSize: 12,
                   }}
                 />
+                {(model.contractChanges ?? []).map((c) => (
+                  <ReferenceLine
+                    key={`${c.x}-${c.label}`}
+                    x={c.x}
+                    stroke="var(--chart-plan)"
+                    strokeDasharray="1 3"
+                    label={{
+                      value: c.label,
+                      position: "insideBottomRight",
+                      fill: "var(--chart-plan)",
+                      fontSize: 12,
+                    }}
+                  />
+                ))}
                 <Tooltip
                   content={<ChartTooltip />}
                   cursor={{ stroke: "var(--input)" }}
                   isAnimationActive={false}
                 />
+                {revised && !hidden.has("initial") ? (
+                  <Line
+                    type="linear"
+                    dataKey="initial"
+                    name="Jadwal awal"
+                    stroke="var(--chart-weekly)"
+                    strokeWidth={2}
+                    strokeDasharray="2 4"
+                    connectNulls
+                    dot={false}
+                    activeDot={{ r: 4 }}
+                    isAnimationActive={false}
+                  />
+                ) : null}
                 {!hidden.has("plan") ? (
                   <Line
                     type="linear"
@@ -362,6 +412,7 @@ export function SCurveChart({
                     name="Rencana"
                     stroke="var(--chart-plan)"
                     strokeWidth={2}
+                    connectNulls
                     dot={false}
                     activeDot={{ r: 4 }}
                     isAnimationActive={false}
@@ -398,7 +449,7 @@ export function SCurveChart({
                       index?: number;
                       payload?: CurvePoint;
                     }) =>
-                      props.payload?.x === model.temporary.weekPos &&
+                      props.payload?.x === model.temporary?.weekPos &&
                       props.cx != null &&
                       props.cy != null ? (
                         <circle

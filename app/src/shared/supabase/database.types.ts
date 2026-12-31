@@ -1603,6 +1603,7 @@ export type Database = {
         Args: { p_project: string };
         Returns: undefined;
       };
+      can_read_approved_photo: { Args: { p_path: string }; Returns: boolean };
       can_see_profile: { Args: { p_target: string }; Returns: boolean };
       can_use_contract_file: {
         Args: { p_action: string; p_path: string };
@@ -1760,7 +1761,46 @@ export type Database = {
         Args: { p_caption?: string; p_id: string };
         Returns: string;
       };
+      effective_contract_versions: {
+        Args: { p_project: string };
+        Returns: {
+          activated_at: string | null;
+          activated_by: string | null;
+          change_id: string | null;
+          contract_id: string;
+          created_at: string;
+          document_date: string | null;
+          document_number: string | null;
+          effective_date: string | null;
+          end_date: string | null;
+          id: string;
+          label: string;
+          official_value: number | null;
+          project_id: string;
+          rab_revision: number;
+          start_date: string | null;
+          status: Database["public"]["Enums"]["contract_version_status"];
+          tax_label: string;
+          tax_rate: number | null;
+          updated_at: string;
+          version_no: number;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "contract_versions";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       get_activation_issues: { Args: { p_project: string }; Returns: string[] };
+      get_approved_report: {
+        Args: { p_date: string; p_project: string };
+        Returns: Json;
+      };
+      get_contract_basis: {
+        Args: { p_project: string; p_version: string };
+        Returns: Json;
+      };
       get_item_totals: {
         Args: { p_date: string; p_project: string };
         Returns: {
@@ -1769,6 +1809,7 @@ export type Database = {
         }[];
       };
       get_measurement_summary: { Args: { p_project: string }; Returns: Json };
+      get_official_overview: { Args: { p_project: string }; Returns: Json };
       has_project_role: {
         Args: {
           p_project: string;
@@ -1918,6 +1959,10 @@ export type Database = {
       request_daily_revision: {
         Args: { p_operation_id: string; p_reason: string; p_revision: string };
         Returns: string;
+      };
+      require_project_reader: {
+        Args: { p_project: string };
+        Returns: undefined;
       };
       require_reason: { Args: { p_reason: string }; Returns: string };
       save_contract_change: {

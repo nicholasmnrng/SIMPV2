@@ -19,6 +19,10 @@ import {
   versionName,
   versionState,
 } from "@/features/reports/versions";
+import {
+  OwnerDayView,
+  OwnerReportsView,
+} from "@/features/owner/components/owner-views";
 import { ReportTabs } from "@/features/measurement/components/report-tabs";
 import { isEditable } from "@/features/reports/workflow";
 import { formatEventTime } from "@/features/team/history";
@@ -75,7 +79,7 @@ function TaskList({ tasks, base }: { tasks: ReportTask[]; base: string }) {
 }
 
 /** LH-12: antrean pengguna ini; tiap baris membuka laporannya. */
-function Tasks({ tasks, base }: { tasks: ReportTask[]; base: string }) {
+export function Tasks({ tasks, base }: { tasks: ReportTask[]; base: string }) {
   if (!tasks.length) return null;
   const rest = tasks.slice(TASKS_SHOWN);
   return (
@@ -111,6 +115,8 @@ export async function ReportMonthView({
   month: string | undefined;
 }) {
   const state = await loadReportMonth(code, month);
+  // RLS menutup kontrak bagi Owner; Owner membaca laporan yang disetujui.
+  if (state.kind === "forbidden") return <OwnerReportsView code={code} />;
   if (state.kind !== "ok") return stateNotice(state.kind);
   const d = state.data;
   const { project } = d.contract;
@@ -433,6 +439,8 @@ export async function ReportDayView({
   versionNo?: number;
 }) {
   const state = await loadReportPage(code, date, versionNo);
+  if (state.kind === "forbidden")
+    return <OwnerDayView code={code} date={date} />;
   if (state.kind !== "ok") return stateNotice(state.kind);
   const d = state.data;
   const { project } = d.contract;

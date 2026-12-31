@@ -11,7 +11,8 @@ import {
 import { type FormState, isIsoDate, isUuid } from "@/shared/form-state";
 import type { Json } from "@/shared/supabase/database.types";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
-import { itemPaths, loadSnapshot, PHOTO_BUCKET } from "./daily";
+import { itemPaths } from "@/features/rab/paths";
+import { loadSnapshot, PHOTO_BUCKET } from "./daily";
 import type { ReportSnapshot } from "./sync";
 
 /*

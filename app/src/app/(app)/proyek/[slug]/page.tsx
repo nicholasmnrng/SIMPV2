@@ -4,9 +4,11 @@ import { isRabOnlyProject } from "@/features/rab/data";
 import { InfoPopover } from "@/components/ui/info-popover";
 import { Panel } from "@/components/ui/panel";
 import { buildDashboard } from "@/features/dashboard/build-dashboard";
-import { DashboardSections } from "@/features/dashboard/components/dashboard-sections";
+import {
+  SimDashboardSections,
+  SimProgressSummary,
+} from "@/features/dashboard/components/sim-dashboard";
 import { DelayedWork } from "@/features/dashboard/components/delayed-work";
-import { ProgressSummary } from "@/features/dashboard/components/progress-summary";
 import { ProjectHeader } from "@/features/dashboard/components/project-header";
 import { RecentDocs } from "@/features/dashboard/components/recent-docs";
 import { SCurveChart } from "@/features/dashboard/components/s-curve-chart";
@@ -51,9 +53,9 @@ export default async function ProjectDashboardPage({
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-4 lg:px-6 lg:py-4">
       <ProjectHeader model={model} projects={options} />
-      <ProgressSummary model={model} />
+      <SimProgressSummary model={model} />
 
-      <DashboardSections
+      <SimDashboardSections
         slug={model.slug}
         weeklyQueue={model.queue}
         chart={

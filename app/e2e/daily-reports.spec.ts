@@ -382,7 +382,8 @@ test("AK-02: Owner tidak membuka laporan yang belum disetujui", async ({
   const oka = await session(browser, "oka", PHONE);
   await oka.goto(DAY);
   await expect(
-    oka.getByRole("heading", { name: "Kontrak tidak tersedia" }),
+    oka.getByText("Laporan tanggal ini belum disetujui"),
   ).toBeVisible();
+  await expect(oka.getByText("STA")).toHaveCount(0);
   await oka.context().close();
 });

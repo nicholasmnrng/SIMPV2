@@ -1,5 +1,3 @@
-"use client";
-
 import { Clock3 } from "lucide-react";
 import type * as React from "react";
 import { DeviationIndicator } from "@/components/ui/deviation-indicator";
@@ -11,7 +9,7 @@ import {
   formatPercent,
   pendingWeeksLabel,
 } from "@/lib/format";
-import { useReviewQueue } from "@/features/reports/queue";
+import type { QueueEntry } from "@/features/projects/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -65,7 +63,8 @@ function Block({
   );
 }
 
-function Target({ value }: { value: number }) {
+function Target({ value }: { value: number | null }) {
+  if (value === null) return null;
   return (
     <span className="text-muted-foreground">
       Target{" "}
@@ -76,20 +75,27 @@ function Target({ value }: { value: number }) {
   );
 }
 
+const meterLabel = (
+  label: string,
+  s: { progress: number; target: number | null },
+) =>
+  `${label} ${formatPercent(s.progress)}${s.target === null ? "" : ` terhadap target ${formatPercent(s.target)}`}`;
+
 /**
  * audience "owner": hanya progres resmi dan sisa waktu. Progres sementara dan
  * antrean pemeriksaan adalah data internal (PRD 03, UX-03).
  */
 export function ProgressSummary({
   model,
+  queue,
   audience = "team-leader",
 }: {
   model: DashboardModel;
+  queue: readonly QueueEntry[];
   audience?: "team-leader" | "owner";
 }) {
   const owner = audience === "owner";
   const { official, temporary, remaining, officialLag, thresholds } = model;
-  const queue = useReviewQueue(model.slug, model.queue);
   const daily = queue.filter((q) => q.kind === "harian").length;
   const weekly = queue.length - daily;
 
@@ -122,17 +128,19 @@ export function ProgressSummary({
           bar={
             <ProgressMeter
               value={official.progress}
-              target={official.target}
-              label={`Progres resmi ${formatPercent(official.progress)} terhadap target ${formatPercent(official.target)}`}
+              target={official.target ?? undefined}
+              label={meterLabel("Progres resmi", official)}
             />
           }
           footer={
             <>
               <Target value={official.target} />
-              <DeviationIndicator
-                value={official.deviation}
-                thresholds={thresholds}
-              />
+              {official.deviation === null ? null : (
+                <DeviationIndicator
+                  value={official.deviation}
+                  thresholds={thresholds}
+                />
+              )}
             </>
           }
           note={lagNote}
@@ -154,7 +162,14 @@ export function ProgressSummary({
         />
       )}
 
-      {owner ? null : (
+      {owner ? null : !temporary ? (
+        <Block
+          label="Progres sementara"
+          value={<span className="text-lg tracking-normal">Belum ada</span>}
+          meta="Belum ada volume harian yang disetujui"
+          className="col-span-2 border-b sm:col-span-1 lg:border-r lg:border-b-0"
+        />
+      ) : (
         <Block
           label="Progres sementara"
           value={formatPercent(temporary.progress)}
@@ -162,18 +177,26 @@ export function ProgressSummary({
           bar={
             <ProgressMeter
               value={temporary.progress}
-              target={temporary.target}
+              target={temporary.target ?? undefined}
               tone="muted"
-              label={`Progres sementara ${formatPercent(temporary.progress)} terhadap target ${formatPercent(temporary.target)}`}
+              label={meterLabel("Progres sementara", temporary)}
             />
           }
           footer={
             <>
-              <Target value={temporary.target} />
-              <DeviationIndicator
-                value={temporary.deviation}
-                thresholds={thresholds}
-              />
+              {temporary.target === null ? (
+                <span className="text-muted-foreground">
+                  Target dibandingkan saat minggu disahkan
+                </span>
+              ) : (
+                <Target value={temporary.target} />
+              )}
+              {temporary.deviation === null ? null : (
+                <DeviationIndicator
+                  value={temporary.deviation}
+                  thresholds={thresholds}
+                />
+              )}
             </>
           }
           className="col-span-2 border-b sm:col-span-1 lg:border-r lg:border-b-0"

@@ -36,12 +36,15 @@ interface ProjectHeaderProps {
   pathSuffix?: string;
 }
 
-/** Baris proyek dan periode, hanya sekali di halaman. Metadata kontrak di Detail proyek. */
-export function ProjectHeader({
+/** Kode, tanggal data, minggu berjalan dan metadata kontrak di Detail proyek. */
+export function ProjectMeta({
   model,
-  projects,
-  pathSuffix,
-}: ProjectHeaderProps) {
+  showCode = true,
+}: {
+  model: DashboardModel;
+  /** false bila kode sudah tampil di kepala halaman. */
+  showCode?: boolean;
+}) {
   const details: [string, string][] = [
     ["Kode", model.code],
     ["Lokasi", model.location],
@@ -56,7 +59,12 @@ export function ProjectHeader({
     ],
     ["Nilai pekerjaan", formatRupiahCompact(model.contractValue)],
   ];
-  const official = officialContractRupiah(model.slug);
+  if (model.contractNumber)
+    details.splice(1, 0, ["Nomor kontrak", model.contractNumber]);
+  const official =
+    model.officialValue !== undefined
+      ? model.officialValue
+      : officialContractRupiah(model.slug);
   if (official !== undefined)
     details.push([
       "Nilai kontrak",
@@ -64,56 +72,71 @@ export function ProjectHeader({
     ]);
 
   return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted-foreground">
+      {showCode ? (
+        <>
+          <span>{model.code}</span>
+          <span aria-hidden className="hidden sm:inline">
+            •
+          </span>
+        </>
+      ) : null}
+      <span>
+        Data per{" "}
+        <span className="font-medium text-foreground">
+          {formatDateShortYear(model.referenceDate)}
+        </span>
+      </span>
+      <span aria-hidden className="hidden sm:inline">
+        •
+      </span>
+      <span className="hidden sm:inline">
+        Minggu ke-{model.remaining.currentWeek}
+      </span>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-my-1 h-7 gap-1.5 px-2 text-[13px] text-primary"
+          >
+            <FileText aria-hidden />
+            Detail proyek
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-[22rem] max-w-[calc(100vw-2rem)]"
+        >
+          <p className="mb-2 text-sm font-semibold">Detail proyek</p>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+            {details.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+/** Baris proyek dan periode, hanya sekali di halaman. */
+export function ProjectHeader({
+  model,
+  projects,
+  pathSuffix,
+}: ProjectHeaderProps) {
+  return (
     <div className="flex flex-col gap-1">
       <ProjectSwitcher
         projects={projects}
         current={model.slug}
         pathSuffix={pathSuffix}
       />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted-foreground">
-        <span>{model.code}</span>
-        <span aria-hidden className="hidden sm:inline">
-          •
-        </span>
-        <span>
-          Data per{" "}
-          <span className="font-medium text-foreground">
-            {formatDateShortYear(model.referenceDate)}
-          </span>
-        </span>
-        <span aria-hidden className="hidden sm:inline">
-          •
-        </span>
-        <span className="hidden sm:inline">
-          Minggu ke-{model.remaining.currentWeek}
-        </span>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-my-1 h-7 gap-1.5 px-2 text-[13px] text-primary"
-            >
-              <FileText aria-hidden />
-              Detail proyek
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-[22rem] max-w-[calc(100vw-2rem)]"
-          >
-            <p className="mb-2 text-sm font-semibold">Detail proyek</p>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-              {details.map(([k, v]) => (
-                <div key={k} className="contents">
-                  <dt className="text-muted-foreground">{k}</dt>
-                  <dd className="font-medium">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </PopoverContent>
-        </Popover>
-      </div>
+      <ProjectMeta model={model} />
     </div>
   );
 }

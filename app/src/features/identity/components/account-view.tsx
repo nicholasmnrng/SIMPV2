@@ -93,7 +93,12 @@ export async function AccountView() {
               return (
                 <li key={p.id} data-project={p.code} className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold">{p.name}</p>
+                    <Link
+                      href={`/akun/proyek/${encodeURIComponent(p.code)}/dashboard`}
+                      className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
+                    >
+                      {p.name}
+                    </Link>
                     <StatusBadge tone={tone}>{label}</StatusBadge>
                   </div>
                   <p className="mt-0.5 text-[13px] text-muted-foreground">

@@ -1,15 +1,12 @@
-"use client";
-
 import type * as React from "react";
 import { Panel } from "@/components/ui/panel";
 import type { QueueEntry } from "@/features/projects/types";
-import { useReviewQueue } from "@/features/reports/queue";
 import { cn } from "@/lib/utils";
 import { ReviewQueue } from "./review-queue";
 
 interface DashboardSectionsProps {
   slug: string;
-  weeklyQueue: readonly QueueEntry[];
+  queue: readonly QueueEntry[];
   chart: React.ReactNode;
   delayed: React.ReactNode;
   docs: React.ReactNode;
@@ -17,17 +14,15 @@ interface DashboardSectionsProps {
 
 /**
  * Tata letak bagian dashboard Team Leader. Urutan DOM = urutan HP
- * (antrean → Kurva S → terlambat → dokumentasi). Antrean dibaca dari shared state,
- * sehingga laporan yang dikirim Inspector langsung tampil di sini.
+ * (antrean → Kurva S → terlambat → dokumentasi).
  */
 export function DashboardSections({
   slug,
-  weeklyQueue,
+  queue,
   chart,
   delayed,
   docs,
 }: DashboardSectionsProps) {
-  const queue = useReviewQueue(slug, weeklyQueue);
   const hasQueue = queue.length > 0;
   return (
     <div className="grid gap-3 sm:gap-4 lg:grid-cols-3 lg:items-start">

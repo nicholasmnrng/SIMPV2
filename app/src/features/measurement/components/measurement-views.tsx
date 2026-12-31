@@ -26,12 +26,11 @@ import { cn } from "@/lib/utils";
 import {
   loadOverview,
   loadWeek,
-  type ProjectProgress,
   type WeekPage,
   type WeekRecord,
   type WeekVersion,
-  versionLabel,
 } from "../measurement";
+import { type ProjectProgress, versionLabel } from "../official";
 import { MeasurementWorkspace } from "./measurement-workspace";
 import { ReportTabs } from "./report-tabs";
 

@@ -39,6 +39,11 @@ const STATUS: Record<
     tone: "brand",
     icon: Stamp,
   },
+  "perlu-ditinjau": {
+    label: "Perlu Ditinjau",
+    tone: "warning",
+    icon: TriangleAlert,
+  },
 };
 
 const timeFmt = new Intl.DateTimeFormat("id-ID", {
@@ -72,6 +77,19 @@ export function ReviewQueue({
             e.kind === "mingguan" && e.endDate
               ? formatDateRange(e.date, e.endDate)
               : formatDateShortYear(e.date);
+          const href =
+            e.href ??
+            (e.kind === "harian" ? `/proyek/${slug}/periksa/${e.date}` : null);
+          const title = `${e.kind === "harian" ? "Harian" : "Mingguan"} ${e.number}`;
+          const warning =
+            e.note ??
+            (e.pendingDaily?.length
+              ? `Prasyarat belum lengkap: ${
+                  e.pendingDaily.length === 1
+                    ? `harian ${e.pendingDaily[0]} belum disetujui`
+                    : `${e.pendingDaily.length} laporan harian belum disetujui (${e.pendingDaily.join(", ")})`
+                }`
+              : null);
           return (
             <li key={e.id} className="flex gap-3 px-4 py-2.5">
               <Icon
@@ -81,15 +99,15 @@ export function ReviewQueue({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <p className="text-sm leading-5 font-semibold">
-                    {e.kind === "harian" ? (
+                    {href ? (
                       <Link
-                        href={`/proyek/${slug}/periksa/${e.date}`}
+                        href={href}
                         className="underline-offset-4 hover:text-primary hover:underline"
                       >
-                        Harian {e.number}
+                        {title}
                       </Link>
                     ) : (
-                      <>Mingguan {e.number}</>
+                      title
                     )}
                     <span className="font-normal text-muted-foreground">
                       {" "}
@@ -100,25 +118,22 @@ export function ReviewQueue({
                     {s.label}
                   </StatusBadge>
                 </div>
-                {e.pendingDaily?.length ? (
+                {warning ? (
                   <p className="mt-0.5 flex items-start gap-1 text-[13px] leading-5 text-warning">
                     <TriangleAlert
                       aria-hidden
                       className="mt-0.5 size-3.5 shrink-0"
                     />
-                    <span>
-                      Prasyarat belum lengkap:{" "}
-                      {e.pendingDaily.length === 1
-                        ? `harian ${e.pendingDaily[0]} belum disetujui`
-                        : `${e.pendingDaily.length} laporan harian belum disetujui (${e.pendingDaily.join(", ")})`}
-                    </span>
+                    <span>{warning}</span>
                   </p>
                 ) : null}
-                <p className="mt-0.5 truncate text-[13px] leading-5 text-muted-foreground">
-                  {e.author} • dikirim{" "}
-                  {formatDateShort(e.submittedAt.slice(0, 10))},{" "}
-                  {timeFmt.format(new Date(e.submittedAt))}
-                </p>
+                {e.submittedAt ? (
+                  <p className="mt-0.5 truncate text-[13px] leading-5 text-muted-foreground">
+                    {e.author} • dikirim{" "}
+                    {e.submittedLabel ??
+                      `${formatDateShort(e.submittedAt.slice(0, 10))}, ${timeFmt.format(new Date(e.submittedAt))}`}
+                  </p>
+                ) : null}
               </div>
             </li>
           );
