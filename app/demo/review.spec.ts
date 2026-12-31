@@ -152,7 +152,10 @@ test("dashboard proyek selesai: Inspector, Engineer dan penanda Hari ini", async
     .getByRole("link", { name: /^LH-002/ })
     .click();
   await expect(eng).toHaveURL(new RegExp(`/laporan/${SHOWCASE}\\?versi=0$`));
-  await expect(eng.getByText(`${PEOPLE.eng.name} •`)).toBeVisible();
+  // Dashboard sebelumnya tetap ada di DOM dalam keadaan tersembunyi.
+  await expect(
+    eng.getByRole("paragraph").filter({ hasText: `${PEOPLE.eng.name} •` }),
+  ).toBeVisible();
   await expect(
     eng.getByRole("button", { name: /Setujui|Minta revisi|Sahkan/ }),
   ).toHaveCount(0);
