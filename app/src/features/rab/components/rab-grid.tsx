@@ -110,6 +110,8 @@ interface Props {
   /** Baris rincian nilai kontrak untuk footer (sama dengan rincian ringkasan). */
   lines: readonly ContractLine[];
   editable: boolean;
+  /** Sedang disimpan: isian terlihat tetapi belum dapat diubah. */
+  locked: boolean;
   collapsed: ReadonlySet<string>;
   handlers: GridHandlers;
   statusId: string;
@@ -132,6 +134,7 @@ export function RabGrid({
   validation,
   lines,
   editable,
+  locked,
   collapsed,
   handlers,
   statusId,
@@ -190,6 +193,7 @@ export function RabGrid({
         aria-describedby={error ? statusId : undefined}
         title={error ?? (raw || undefined)}
         value={raw}
+        readOnly={locked}
         inputMode={numeric ? "decimal" : undefined}
         autoComplete="off"
         spellCheck={false}

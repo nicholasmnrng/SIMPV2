@@ -231,6 +231,81 @@ test.describe("Team Leader di laptop", () => {
     await expect(table.getByLabel("Volume III.1")).toHaveValue("3");
   });
 
+  test("ketikan di sekitar Simpan tidak hilang setelah tabel dimuat ulang", async ({
+    page,
+  }) => {
+    await signIn(page, "tl");
+    await page.goto(`/akun/proyek/${CODE}/rab`);
+    const table = page.getByRole("region", { name: "Tabel RAB" });
+    const volume = table.getByLabel("Volume III.1");
+    const save = table.getByRole("button", { name: "Simpan" });
+    const done = table.getByText(/^Draf RAB tersimpan pukul/);
+
+    // Jawaban server ditahan; pengguna terus mengetik sesudah Simpan.
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/rab", async (route) => {
+      if (route.request().method() === "POST") await held;
+      await route.continue();
+    });
+    await volume.fill("5");
+    await save.click();
+    await expect(table.getByText("Menyimpan…").first()).toBeVisible();
+    await volume.press("End");
+    await page.keyboard.type("7");
+    const shown = await volume.inputValue();
+    release();
+    await expect(done).toBeVisible();
+    await page.waitForTimeout(500);
+    // Yang terlihat diterima layar harus tetap ada.
+    await expect(volume).toHaveValue(shown);
+    await page.unroute("**/rab");
+
+    // Mengetik tepat saat pesan berhasil muncul, sebelum tabel selesai diganti.
+    await volume.fill("6");
+    await page.evaluate(() => {
+      const type = () => {
+        const el = document.querySelector<HTMLInputElement>(
+          'input[aria-label="Volume III.1"]',
+        );
+        if (!el || el.readOnly) return false;
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set?.call(el, "8");
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      };
+      const seen = new MutationObserver(() => {
+        const ok = [...document.querySelectorAll("[role=status]")].some((n) =>
+          n.textContent?.startsWith("Draf RAB tersimpan pukul"),
+        );
+        if (ok && type()) seen.disconnect();
+      });
+      // Pesan lama masih tampil sampai Simpan ditekan.
+      document.addEventListener(
+        "click",
+        () =>
+          setTimeout(() =>
+            seen.observe(document.body, {
+              childList: true,
+              subtree: true,
+              characterData: true,
+            }),
+          ),
+        { once: true },
+      );
+    });
+    await save.click();
+    await expect(volume).toHaveValue("8");
+    await page.waitForTimeout(1000);
+    await expect(volume).toHaveValue("8");
+    await save.click();
+    await expect(done).toBeVisible();
+    await page.reload();
+    await expect(volume).toHaveValue("8");
+  });
+
   test("PR-01: identitas kontrak bertahap, durasi inklusif dan isian tetap saat salah", async ({
     page,
   }) => {

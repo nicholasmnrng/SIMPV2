@@ -39,6 +39,8 @@ interface Props {
   totals: RabTotals;
   validation: RabValidation;
   editable: boolean;
+  /** Sedang disimpan: isian terlihat tetapi belum dapat diubah. */
+  locked: boolean;
   collapsed: ReadonlySet<string>;
   handlers: GridHandlers;
   detailId: string | null;
@@ -53,6 +55,7 @@ export function RabMobile({
   totals,
   validation,
   editable,
+  locked,
   collapsed,
   handlers,
   detailId,
@@ -207,6 +210,7 @@ export function RabMobile({
                         <input
                           id={id}
                           value={detail[f]}
+                          readOnly={locked}
                           inputMode={numeric ? "decimal" : undefined}
                           aria-invalid={err ? true : undefined}
                           aria-describedby={err ? `${id}-galat` : undefined}

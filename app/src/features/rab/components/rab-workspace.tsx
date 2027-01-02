@@ -23,6 +23,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useTransition,
 } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -261,7 +262,9 @@ export function RabEditor({
     field: RabField;
   } | null>(null);
   const [notice, setNotice] = useState(persistence?.initialNotice ?? "");
-  const [saving, setSaving] = useState(false);
+  // Tertunda sampai data tersimpan terpasang, bukan hanya sampai server menjawab.
+  // Selama itu tabel terkunci: ketikan baru akan hilang saat editor dipasang ulang.
+  const [saving, startSaving] = useTransition();
   // Permintaan fokus setelah render berikutnya (baris baru / isian bermasalah).
   const pendingFocus = useRef<{ id: string; field: RabField } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
@@ -274,13 +277,15 @@ export function RabEditor({
   const statusId = useId();
 
   const setRows = useCallback(
-    (next: RabRow[] | ((r: RabRow[]) => RabRow[])) =>
+    (next: RabRow[] | ((r: RabRow[]) => RabRow[])) => {
+      if (saving) return;
       setRowsState((prev) => {
         const value = typeof next === "function" ? next(prev) : next;
         pendingEdits.set(slug, value);
         return value;
-      }),
-    [slug],
+      });
+    },
+    [slug, saving],
   );
 
   const paths = useMemo(() => codePaths(rows), [rows]);
@@ -440,7 +445,7 @@ export function RabEditor({
     },
   };
 
-  const save = async () => {
+  const save = () => {
     // Penyimpanan diblokir selama ada kesalahan (store dan server juga menolak).
     if (validation.errorCount > 0) {
       setNotice(
@@ -449,13 +454,13 @@ export function RabEditor({
       return;
     }
     if (persistence) {
-      setSaving(true);
       setNotice("Menyimpan…");
-      const result = await persistence.save(rows);
-      setSaving(false);
-      // Gagal (termasuk revisi usang): isian tetap di editor.
-      if (result.ok) pendingEdits.delete(slug);
-      setNotice(result.message);
+      startSaving(async () => {
+        const result = await persistence.save(rows);
+        // Gagal (termasuk revisi usang): isian tetap di editor.
+        if (result.ok) pendingEdits.delete(slug);
+        startSaving(() => setNotice(result.message));
+      });
       return;
     }
     try {
@@ -726,7 +731,7 @@ export function RabEditor({
                     ? "Perbaiki isian bermasalah sebelum menyimpan"
                     : undefined
                 }
-                onClick={() => void save()}
+                onClick={save}
               >
                 {saving ? "Menyimpan…" : "Simpan"}
               </Button>
@@ -756,6 +761,7 @@ export function RabEditor({
                 validation={validation}
                 lines={lines}
                 editable={editable}
+                locked={saving}
                 collapsed={collapsed}
                 handlers={handlers}
                 statusId={statusId}
@@ -771,6 +777,7 @@ export function RabEditor({
             totals={totals}
             validation={validation}
             editable={editable}
+            locked={saving}
             collapsed={collapsed}
             handlers={handlers}
             detailId={detailId}

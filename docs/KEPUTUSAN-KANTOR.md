@@ -48,7 +48,7 @@ Diputuskan oleh: administrasi dan Team Leader.
 
 | No. | Yang berlaku sekarang | Kebijakan sementara | Pertanyaan | Keputusan kantor |
 | --- | --- | --- | --- | --- |
-| 9 | Nilai pekerjaan, PPN, total hitung, penyesuaian pembulatan dan nilai resmi dipisahkan. Bila nilai resmi berbeda dari total hitung, dokumen mingguan, bulanan dan Time Schedule hanya terbit setelah Team Leader mencatat cara, kelipatan dan pasal pembulatan, dan hasilnya tepat sama dengan nilai resmi. | Sesuai kebijakan sementara. Sudah diterapkan; cara dan kelipatan kantor tidak ditentukan aplikasi. | Apakah kontrak kantor dibulatkan? Ke berapa rupiah, ke atas atau ke bawah, dan atas dasar pasal apa? Apakah pembulatan dikenakan setelah PPN? | |
+| 9 | Nilai pekerjaan, PPN, total hitung, penyesuaian pembulatan dan nilai resmi dipisahkan. Bila nilai resmi berbeda Rp0,01 atau lebih dari total hitung, dokumen mingguan, bulanan dan Time Schedule hanya terbit setelah Team Leader mencatat cara, kelipatan dan pasal pembulatan, dan hasilnya tepat sama dengan nilai resmi. | Sesuai kebijakan sementara. Sudah diterapkan; cara dan kelipatan kantor tidak ditentukan aplikasi. | Apakah kontrak kantor dibulatkan? Ke berapa rupiah, ke atas atau ke bawah, dan atas dasar pasal apa? Apakah pembulatan dikenakan setelah PPN? | |
 | 10 | Impor tabel CCO baru dicoba dengan berkas buatan. | Tetap memakai berkas buatan sampai contoh asli tersedia. | Mohon kirim satu contoh berkas CCO asli. | |
 | 11 | Dokumen diterbitkan Team Leader. Kop, logo dan penanda tangan diatur per proyek. | Setuju sementara. | Setujui contoh cetak di `docs/review/T12/contoh/` dan ukuran kertasnya. | |
 
