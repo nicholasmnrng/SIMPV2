@@ -3,6 +3,7 @@
  * Isi changes berasal dari database (Json), jadi dibaca sebagai unknown.
  */
 import { PROJECT_ROLE_LABEL } from "@/features/identity/membership";
+import { isRoundingMethod, roundingText } from "@/features/rab/rounding";
 import { formatDateShortYear } from "@/lib/format";
 import { field as jsonField, number } from "@/shared/json";
 
@@ -182,6 +183,16 @@ export function describeEvent(row: AuditRow): TeamEvent {
     case "document.settings": {
       const kind = DOCUMENT_LABEL[field(c, "kind") ?? ""];
       summary = `Kop dan penandatangan ${kind ?? "dokumen"} disimpan${details(nth(c, "revision", "revisi"))}`;
+      break;
+    }
+    case "contract.rounding": {
+      const method = field(c, "method");
+      const unit = number(jsonField(c, "unit"));
+      const what =
+        isRoundingMethod(method) && unit !== null
+          ? `dicatat: ${roundingText({ method, unit })}`
+          : "dicabut";
+      summary = `Ketentuan pembulatan ${what}${details(field(c, "label"), field(c, "basis"))}`;
       break;
     }
     case "document.issue":

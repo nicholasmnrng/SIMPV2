@@ -123,6 +123,7 @@ export async function publishDocument(input: {
     p_xlsx_sha256: sha256(xlsx),
     p_pdf_sha256: sha256(pdf),
     p_reason: reason,
+    p_rounding: d.roundingId ?? undefined,
   });
   if (error) {
     console.error("document.issue", id, error.code);

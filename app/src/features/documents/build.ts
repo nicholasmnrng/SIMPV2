@@ -73,6 +73,8 @@ export interface BuiltDocument {
   /** Yang menahan penerbitan resmi. */
   holds: string[];
   settingsRevision: number;
+  /** Ketentuan pembulatan yang tercetak; diperiksa ulang saat terbit. */
+  roundingId: string | null;
   /** revision null = pratinjau bertanda. */
   render: (revision: number | null) => {
     fileName: string;
@@ -433,6 +435,7 @@ export async function buildDocument(
         ...(kind !== "harian" && terms?.hold ? [terms.hold] : []),
       ],
       settingsRevision: saved?.revision ?? 0,
+      roundingId: kind === "harian" ? null : (terms?.rounding?.id ?? null),
       render: (revision) => {
         const fileName = documentFileName(
           project.code,
@@ -462,6 +465,7 @@ export async function buildDocument(
             taxLabel: terms?.taxLabel || "PPN",
             taxRate: terms?.taxRate ?? null,
             officialValue: terms?.officialValue ?? null,
+            rounding: terms?.rounding?.text ?? null,
             mark,
             footer: footerOf(fileName),
           },

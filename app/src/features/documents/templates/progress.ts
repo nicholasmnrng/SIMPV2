@@ -439,6 +439,7 @@ export function progressSheet({
     right: "thin",
   };
   const range = (c: string) => `SUM(${c}${firstRow}:${c}${lastRow})`;
+  // Baris T…T+2 tetap; penyesuaian dan nilai resmi hanya ada bila kontrak dibulatkan.
   const totals: [string, CellValue | string, boolean][] = [
     ["JUMLAH", num(work, VALUE_DP, range("K")), true],
   ];
@@ -461,12 +462,32 @@ export function progressSheet({
         true,
       ],
     );
+    if (head.rounding !== null && head.officialValue !== null) {
+      const official = head.officialValue * 10n ** BigInt(VALUE_DP + 6 - 2);
+      totals.push(
+        [
+          `PENYESUAIAN PEMBULATAN (${head.rounding})`,
+          num(
+            official - work * 10n ** 6n - tax,
+            VALUE_DP + 6,
+            `K${T + 4}-K${T + 2}`,
+          ),
+          false,
+        ],
+        ["NILAI KONTRAK RESMI", num(head.officialValue, PRICE_DP), true],
+      );
+    }
   }
   for (const [title, value, strong] of totals) {
-    const r = b.row(15.6);
+    const added = totals.length > 3 && title.startsWith("PENYESUAIAN");
+    const label: Style = added ? { ...foot, shrink: false, wrap: true } : foot;
+    const r = b.row(
+      added ? Math.max(15.6, b.heightOf(title, "C", "J", label)) : 15.6,
+    );
     b.put(`B${r}`, null, { ...foot, left: "medium", right: "thin" })
-      .put(`C${r}:J${r}`, title, foot)
+      .put(`C${r}:J${r}`, title, label)
       .put(`K${r}`, value, { ...bold, bold: strong });
+    if (r > T + 2) b.put(`L${r}:V${r}`, null, foot);
   }
   const middle: Style = { ...bold, h: "center" };
   const span = (c: string) => `${c}${T}:${c}${T + 2}`;

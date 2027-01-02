@@ -20,6 +20,7 @@ import {
 } from "../contract-input";
 import { formatScaled, parseDecimal, PRICE_DP } from "../decimal";
 import { ContractForm } from "./contract-form";
+import { ContractValues } from "./contract-values";
 import { DbRabWorkspace } from "./db-rab-workspace";
 
 /** Pemberitahuan untuk state selain "ok" (dipakai juga halaman Jadwal). */
@@ -190,6 +191,7 @@ export async function ContractIdentityView({ code }: { code: string }) {
             </>
           )}
         </section>
+        <ContractValues projectId={d.project.id} zone={d.project.timezone} />
       </div>
     </div>
   );

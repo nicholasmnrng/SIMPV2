@@ -13,6 +13,13 @@ describe("EX-02 • penahanan karena nilai kontrak", () => {
     expect(valueHold("0.01")).toContain("lebih besar Rp0,01");
     expect(valueHold("-1234567.899")).toContain("lebih kecil Rp1.234.567,89");
   });
+  it("K5.9 • hanya ketentuan yang terpenuhi membebaskan selisih", () => {
+    expect(valueHold("-388.5")).toContain("belum memiliki dasar pembulatan");
+    expect(valueHold("-388.5", { applied: true, rounded: "1" })).toBeNull();
+    expect(
+      valueHold("-388.5", { applied: false, rounded: "55500400" }),
+    ).toContain("menghasilkan Rp55.500.400,00, bukan nilai resmi");
+  });
   it("menahan bila nilai belum lengkap", () => {
     expect(valueHold(null)).toContain("belum lengkap");
   });

@@ -130,6 +130,7 @@ export function sampleHead(patch: Partial<DocumentHead> = {}): DocumentHead {
     taxLabel: "PPN",
     taxRate: 110_000n,
     officialValue: null,
+    rounding: null,
     mark: null,
     footer: "UJI-01 • sintetis",
     ...patch,

@@ -7,7 +7,7 @@ import {
 } from "../sheet";
 
 /** Naik bila tata letak templat berubah; ikut tersimpan pada arsip terbitan. */
-export const TEMPLATE_VERSION = "T12.2";
+export const TEMPLATE_VERSION = "K5.9";
 
 /** Data kop yang sama untuk semua templat. */
 export interface DocumentHead {
@@ -26,6 +26,8 @@ export interface DocumentHead {
   taxRate: bigint | null;
   /** Rupiah berskala 2 desimal; null = belum ditetapkan. */
   officialValue: bigint | null;
+  /** Ketentuan pembulatan yang menjelaskan selisih nilai resmi; null = tidak ada. */
+  rounding: string | null;
   /** Tanda dokumen belum resmi ("DRAF …"); null = resmi. */
   mark: string | null;
   footer: string;

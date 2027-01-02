@@ -243,6 +243,71 @@ export type Database = {
           },
         ];
       };
+      contract_rounding_rules: {
+        Row: {
+          basis: string | null;
+          contract_version_id: string;
+          created_at: string;
+          created_by: string | null;
+          created_name: string;
+          id: string;
+          method: string | null;
+          project_id: string;
+          reason: string | null;
+          revision_no: number;
+          unit: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          basis?: string | null;
+          contract_version_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          created_name: string;
+          id: string;
+          method?: string | null;
+          project_id: string;
+          reason?: string | null;
+          revision_no: number;
+          unit?: number | null;
+        };
+        Update: {
+          basis?: string | null;
+          contract_version_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          created_name?: string;
+          id?: string;
+          method?: string | null;
+          project_id?: string;
+          reason?: string | null;
+          revision_no?: number;
+          unit?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contract_rounding_rules_contract_version_id_project_id_fkey";
+            columns: ["contract_version_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_versions";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "contract_rounding_rules_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "contract_rounding_rules_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       contract_versions: {
         Row: {
           activated_at: string | null;
@@ -1675,6 +1740,7 @@ export type Database = {
           project_id: string;
           reason: string | null;
           revision_no: number;
+          rounding_rule_id: string | null;
           settings: NonNullable<Json>;
           source_id: string;
           template_version: string;
@@ -1694,6 +1760,7 @@ export type Database = {
           project_id: string;
           reason?: string | null;
           revision_no: number;
+          rounding_rule_id?: string | null;
           settings: NonNullable<Json>;
           source_id: string;
           template_version: string;
@@ -1712,6 +1779,7 @@ export type Database = {
           project_id?: string;
           reason?: string | null;
           revision_no?: number;
+          rounding_rule_id?: string | null;
           settings?: NonNullable<Json>;
           source_id?: string;
           template_version?: string;
@@ -1737,6 +1805,13 @@ export type Database = {
             columns: ["project_id"];
             isOneToOne: false;
             referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "publications_rounding_rule_id_fkey";
+            columns: ["rounding_rule_id"];
+            isOneToOne: false;
+            referencedRelation: "contract_rounding_rules";
             referencedColumns: ["id"];
           },
         ];
@@ -1910,6 +1985,23 @@ export type Database = {
         Args: { p_version: string };
         Returns: number;
       };
+      contract_value_parts: {
+        Args: { p_version: string };
+        Returns: {
+          applied: boolean;
+          basis: string;
+          difference: number;
+          method: string;
+          official: number;
+          rounded: number;
+          rule_id: string;
+          rule_no: number;
+          tax: number;
+          total: number;
+          unit: number;
+          work: number;
+        }[];
+      };
       contract_version_at: {
         Args: { p_date: string; p_project: string };
         Returns: {
@@ -2052,6 +2144,7 @@ export type Database = {
         Args: { p_project: string; p_version: string };
         Returns: Json;
       };
+      get_contract_values: { Args: { p_project: string }; Returns: Json };
       get_document_context: { Args: { p_project: string }; Returns: Json };
       get_item_totals: {
         Args: { p_date: string; p_project: string };
@@ -2233,6 +2326,7 @@ export type Database = {
           p_period: string;
           p_project: string;
           p_reason: string;
+          p_rounding?: string;
           p_settings_revision: number;
           p_source: string;
           p_template: string;
@@ -2266,6 +2360,10 @@ export type Database = {
         Returns: undefined;
       };
       require_reason: { Args: { p_reason: string }; Returns: string };
+      round_contract_total: {
+        Args: { p_method: string; p_total: number; p_unit: number };
+        Returns: number;
+      };
       save_contract_change: {
         Args: {
           p_data: Json;
@@ -2281,6 +2379,18 @@ export type Database = {
           p_identity: Json;
           p_operation_id: string;
           p_project: string;
+        };
+        Returns: number;
+      };
+      save_contract_rounding: {
+        Args: {
+          p_basis: string;
+          p_expected_revision: number;
+          p_id: string;
+          p_method: string;
+          p_reason: string;
+          p_unit: number;
+          p_version: string;
         };
         Returns: number;
       };

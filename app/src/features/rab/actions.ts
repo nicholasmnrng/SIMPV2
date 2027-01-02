@@ -16,6 +16,7 @@ import {
   parseIdentity,
   parseRabRows,
 } from "./contract-input";
+import { isRoundingMethod } from "./rounding";
 import { analyzeWorkbook } from "./import/office-format";
 import type { ImportAnalysis } from "./import/types";
 import { canImport, importAccessMessage, readUpload } from "./upload";
@@ -111,6 +112,65 @@ export async function saveContractIdentity(
   }
   refresh();
   return { status: "ok", message: "Identitas kontrak tersimpan." };
+}
+
+/** K5.9 • Catat, ganti atau cabut ketentuan pembulatan satu versi kontrak. */
+export async function saveContractRounding(
+  _prev: FormState,
+  data: FormData,
+): Promise<FormState> {
+  const values = formValues(data, [
+    "versionId",
+    "expectedRevision",
+    "operationId",
+    "method",
+    "unit",
+    "basis",
+    "reason",
+  ]);
+  const revision = revisionOf(values.expectedRevision);
+  if (
+    !isUuid(values.versionId) ||
+    !isUuid(values.operationId) ||
+    revision == null
+  )
+    return { status: "error", message: "Muat ulang halaman.", values };
+  const revoke = values.method === "cabut";
+  const basis = (values.basis ?? "").trim();
+  const reason = (values.reason ?? "").trim();
+  const errors: Record<string, string> = {};
+  if (!revoke) {
+    if (!isRoundingMethod(values.method))
+      errors.method = "Pilih cara pembulatan sesuai kontrak.";
+    if (!/^10{0,6}$/.test(values.unit ?? ""))
+      errors.unit = "Pilih kelipatan sesuai kontrak.";
+    if (basis.length < 3 || basis.length > 300)
+      errors.basis = "Tulis pasal atau dokumen dasarnya, 3 sampai 300 huruf.";
+  }
+  if (revision > 0 && (reason.length < 3 || reason.length > 500))
+    errors.reason = "Tulis alasan perubahan, 3 sampai 500 huruf.";
+  if (Object.keys(errors).length) return { status: "error", errors, values };
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { status: "error", message: UNCONFIGURED, values };
+  const { error } = await supabase.rpc("save_contract_rounding", {
+    p_id: values.operationId,
+    p_version: values.versionId,
+    p_expected_revision: revision,
+    p_method: revoke ? "" : (values.method ?? ""),
+    p_unit: revoke ? 1 : Number(values.unit),
+    p_basis: revoke ? "" : basis,
+    p_reason: reason,
+  });
+  if (error) {
+    const r = failure(
+      "rab.saveRounding",
+      error,
+      "Ketentuan pembulatan belum tersimpan. Coba lagi.",
+    );
+    return { status: "error", message: r.message, values };
+  }
+  refresh();
+  return { status: "ok", message: "Ketentuan pembulatan tersimpan." };
 }
 
 /** Simpan seluruh RAB draf dari editor (satu transaksi). */

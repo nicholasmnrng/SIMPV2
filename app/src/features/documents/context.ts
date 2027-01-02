@@ -2,6 +2,11 @@ import "server-only";
 import type { Supabase } from "@/features/owner/official-data";
 import { formatScaled, parseDecimal, PRICE_DP } from "@/features/rab/decimal";
 import { dbNumberToInput } from "@/features/rab/contract-input";
+import {
+  isRoundingMethod,
+  roundingText,
+  rupiah,
+} from "@/features/rab/rounding";
 import { field, list, number, text } from "@/shared/json";
 import {
   type ContractParties,
@@ -32,6 +37,8 @@ export interface VersionTerms {
   taxLabel: string;
   taxRate: bigint | null;
   officialValue: bigint | null;
+  /** K5.9 • Ketentuan yang menjelaskan selisih nilai resmi; null = tanpa pembulatan. */
+  rounding: { id: string; text: string } | null;
   /** EX-02 • Alasan keluaran resmi ditahan; null = nilai cocok. */
   hold: string | null;
 }
@@ -57,17 +64,38 @@ const scaled = (v: string | null, dp: number) => {
 /**
  * EX-02 • Selisih nilai resmi dan hasil hitung dari database. Nilai resmi hanya
  * menyimpan dua desimal, sehingga selisih di bawah satu sen bukan perbedaan.
+ * `rule`: ketentuan pembulatan tercatat; `applied` diputuskan database (K5.9).
  */
-export function valueHold(difference: string | null): string | null {
+export function valueHold(
+  difference: string | null,
+  rule?: { applied: boolean; rounded: string | null },
+): string | null {
   if (difference === null)
     return "Nilai kontrak atau tarif pajak belum lengkap, sehingga nilainya belum dapat dicocokkan.";
   const m = /^(-?)(\d+)(?:\.(\d*))?$/.exec(difference);
   if (!m) return "Selisih nilai kontrak belum dapat dihitung.";
   const cents = BigInt(`${m[2]}${(m[3] ?? "").padEnd(2, "0").slice(0, 2)}`);
-  if (cents === 0n) return null;
+  if (cents === 0n || rule?.applied) return null;
   const shown = formatScaled(cents, PRICE_DP, { min: 2, max: 2 });
-  return `Nilai kontrak ${m[1] ? "lebih kecil" : "lebih besar"} Rp${shown} dari hasil hitung RAB dan pajak. Keluaran resmi ditahan sampai kontraknya sesuai.`;
+  return `Nilai kontrak ${m[1] ? "lebih kecil" : "lebih besar"} Rp${shown} dari hasil hitung RAB dan pajak. ${
+    rule
+      ? `Ketentuan pembulatan yang tercatat menghasilkan ${rupiah(rule.rounded)}, bukan nilai resmi.`
+      : "Selisih ini belum memiliki dasar pembulatan di Identitas kontrak."
+  } Keluaran resmi ditahan sampai kontraknya sesuai.`;
 }
+
+const ruleOf = (v: unknown) => {
+  const r = field(v, "rounding");
+  const method = field(r, "method");
+  const unit = number(field(r, "unit"));
+  if (!isRoundingMethod(method) || unit === null) return undefined;
+  return {
+    id: str(r, "rule_id"),
+    applied: field(r, "applied") === true,
+    rounded: text(field(r, "rounded")),
+    text: `${roundingText({ method, unit })} • ${str(r, "basis")}`,
+  };
+};
 
 export async function loadDocumentContext(
   supabase: Supabase,
@@ -103,16 +131,18 @@ export async function loadDocumentContext(
       fiscalYear: String(number(field(contract, "fiscal_year")) ?? ""),
     },
     versions: new Map(
-      list(data, "versions").map((v) => [
-        str(v, "id"),
-        {
+      list(data, "versions").map((v) => {
+        const rule = ruleOf(v);
+        const terms: VersionTerms = {
           documentDate: str(v, "document_date"),
           taxLabel: str(v, "tax_label"),
           taxRate: scaled(text(field(v, "tax_rate")), 4),
           officialValue: scaled(text(field(v, "official_value")), PRICE_DP),
-          hold: valueHold(text(field(v, "difference"))),
-        },
-      ]),
+          rounding: rule?.applied ? { id: rule.id, text: rule.text } : null,
+          hold: valueHold(text(field(v, "difference")), rule),
+        };
+        return [str(v, "id"), terms] as const;
+      }),
     ),
     settings,
     publications: list(data, "publications").flatMap((p) => {

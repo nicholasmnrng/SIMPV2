@@ -280,6 +280,42 @@ describe("isi templat", () => {
     expect(head.footer).toBe("UJI • Mingguan • M05 • R1");
   });
 
+  it("K5.9 • penyesuaian dan nilai resmi hanya tercetak bila dibulatkan", () => {
+    const sheet = (patch: Parameters<typeof sampleHead>[0]) =>
+      progressSheet({
+        kind: "mingguan",
+        head: sampleHead(patch),
+        rows,
+        period: {
+          sheet: "M1",
+          no: 1,
+          week: 1,
+          month: 1,
+          start: "",
+          end: "",
+          dayNo: 4,
+          totalDays: 150,
+          before: new Map<string, bigint>(),
+          during: new Map<string, bigint>(),
+          previous: null,
+          target: null,
+          mark: null,
+        },
+      });
+    const plain = JSON.stringify(sheet({}), (_, v: unknown) =>
+      typeof v === "bigint" ? String(v) : v,
+    );
+    expect(plain).not.toContain("PEMBULATAN");
+    expect(plain).not.toContain("NILAI KONTRAK RESMI");
+    const rounded = sheet({
+      officialValue: 100_000_000_00n,
+      rounding: "Dibulatkan ke bawah ke kelipatan Rp1.000 • Pasal 7",
+    });
+    const printed = words(rounded);
+    expect(printed).toContain("PENYESUAIAN PEMBULATAN (Dibulatkan ke bawah");
+    expect(printed).toContain("NILAI KONTRAK RESMI");
+  });
+
   it("judul bulanan merah tua bertulisan putih seperti master B1", () => {
     const common = {
       head: sampleHead(),
