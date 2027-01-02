@@ -1,11 +1,12 @@
 # Catatan pengerjaan SIMP 2.0
-Status terkini (2027-01-02): T15 selesai diuji, menunggu review pengguna; di-commit ke branch `t15-review`, belum di-merge ke `master`. Jangan mulai T16 sebelum T15 direview. T14-R1 sudah di-merge dan di-push (`0fcc185`).
+Status terkini (2027-01-03): T15 dan K5.9 selesai diuji, menunggu review. Keduanya di branch `t15-review` (sudah di-push), belum di-merge ke `master`. Jangan mulai K6.13, K4.7 atau T16 sebelum review.
 
-- Uji T15: Vitest 363/363, test:db 105/105, U11 lulus, Playwright 201/201 lalu 110 tes diulang setelah aturan K1/K3. Rincian dan batasan: docs/history/T15.md.
-- Kebijakan sementara pengguna K1–K6 (bukan persetujuan kantor): docs/KEPUTUSAN-KANTOR.md. Sudah diterapkan: alasan mengesahkan sendiri mingguan dan bukti wajib saat ada selisih, migrasi `20270104000000`, BELUM di database demonstrasi (perlu `migration up`, tanpa reset).
-- Menunggu persetujuan rencana: K5.9 pembulatan, K6.13 draf di perangkat, K4.7 addendum terlambat (docs/RENCANA-K4-K5-K6.md).
-- Lokal: demo `simp-v2` 553xx (berisi SIM-PIPA-01, jangan direset; `npm run db:reset` mengosongkannya); uji `simp-v2-uji` 563xx; 543xx proyek lain. `.env.local` mengarah ke demo.
-- Perintah uji: `npm run test:db` (`test:db:reset` hanya stack uji), `npm run test:recovery`, `npm run test:e2e:uji -- <nama>.spec`. Saringan `documents` saja cocok dengan folder Documents dan menjalankan semuanya. RAM 8 GB: satu worker, satu beban berat pada satu waktu. Jalankan Vitest dari `C:\`.
-- Keterbatasan: addendum belum dapat menambah kelompok baru; seleksi seluruh grid 320 × 58 ±0,35 dtk; pemetaan kolom manual dan .xls; item pending T03 dan T06; masalah terbuka digabung berdasarkan teks dan lokasi.
-- T16: terapkan migrasi sebelum aplikasi, HP nyata lewat HTTPS (instalasi, pembaruan, koneksi putus, kamera, GPS), cetak printer, pembaca layar, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` tetap, cadangan harian dengan retensi 30 hari.
-- File kunci: app/src/features/pwa/use-leave-guard.ts, app/src/instrumentation-client.ts, app/src/features/measurement/, app/scripts/uji-env.mjs, app/e2e/full-cycle.spec.ts. Tahap berikut: review T15.
+- T15: U01–U08 dan U11 lulus; U09 dan U10 parsial (printer, format kantor, HP nyata). Rincian: docs/history/T15.md.
+- K5.9: ketentuan pembulatan per versi kontrak, kecocokan eksak. Vitest 367/367, test:db 112/112, Playwright terdampak lulus. Rincian dan batasan: docs/history/K5.9.md.
+- Database demo `simp-v2` (553xx, SIM-PIPA-01, jangan direset; `npm run db:reset` mengosongkannya): migrasi sampai `20270104000000`. `20270105000000` BELUM diterapkan, tunggu persetujuan. Cadangan terverifikasi sebelum migrasi: `SIMP/cadangan-demo-2027-01-02` di luar repo, jangan di-commit.
+- Kebijakan sementara K1–K6, bukan persetujuan kantor: docs/KEPUTUSAN-KANTOR.md. Rencana tersisa: docs/RENCANA-K4-K5-K6.md.
+- Lokal: uji `simp-v2-uji` 563xx; 543xx proyek lain. `.env.local` mengarah ke demo.
+- Perintah uji: `npm run test:db` (`test:db:reset` hanya stack uji), `npm run test:recovery`, `npm run test:e2e:uji -- <nama>.spec` (tulis `documents.spec`, bukan `documents`). RAM 8 GB: satu berkas Playwright pada satu waktu; laptop pernah menyala ulang. Jalankan Vitest dari `C:\`.
+- Keterbatasan: addendum belum dapat menambah kelompok baru; pemetaan kolom manual dan .xls; item pending T03 dan T06; suntingan RAB tepat saat muat ulang setelah Simpan dapat tidak tercatat (dugaan).
+- T16: migrasi sebelum aplikasi, HP nyata lewat HTTPS, cetak printer, pembaca layar, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` tetap, cadangan harian retensi 30 hari.
+- File kunci: app/supabase/migrations/20270105000000_contract_rounding.sql, app/src/features/rab/rounding.ts dan components/contract-values.tsx, app/src/features/documents/context.ts. Tahap berikut: review.

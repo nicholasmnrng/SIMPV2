@@ -1,16 +1,6 @@
-# Rencana K4.7, K5.9 dan K6.13
+# Rencana K4.7 dan K6.13
 
-Status: menunggu persetujuan, belum ada kode. Dasar: kebijakan sementara 2 Januari 2027 (`KEPUTUSAN-KANTOR.md`). Setiap rencana dikerjakan sebagai tahap sendiri. Urutan yang disarankan: K5.9, K6.13, K4.7.
-
-## K5.9 • Penyesuaian pembulatan
-
-Sekarang: `publish_document` menahan dokumen mingguan, bulanan dan Time Schedule bila nilai resmi berbeda Rp0,01 atau lebih dari volume × harga + pajak.
-
-- **Database:** satu tabel baru, hanya bertambah, berisi ketentuan pembulatan per versi kontrak: kelipatan rupiah, arah (ke bawah, terdekat, ke atas), pasal atau nomor dokumen, pencatat dan waktu. Versi kontrak yang terkunci tidak diubah.
-- **Aturan:** penyesuaian = nilai resmi − hasil hitung. Dokumen boleh terbit hanya bila hasil hitung yang dibulatkan menurut ketentuan itu **sama persis** dengan nilai resmi. Tanpa ketentuan, aturan sekarang tetap berlaku.
-- **Aplikasi:** isian di Identitas kontrak; tiga angka terpisah di layar dan dokumen cetak; sumber dokumen mencatat ketentuan yang dipakai.
-- **Tidak berubah:** harga, volume, bobot, progres dan dokumen yang sudah terbit.
-- **Risiko:** rendah. Perlu dijawab kantor: pembulatan dikenakan sebelum atau sesudah PPN. Usulan awal: sesudah PPN.
+Status: menunggu persetujuan, belum ada kode. K5.9 sudah dikerjakan, lihat `history/K5.9.md`. Dasar: kebijakan sementara 2 Januari 2027 (`KEPUTUSAN-KANTOR.md`). Setiap rencana dikerjakan sebagai tahap sendiri. Urutan yang disarankan: K6.13, lalu K4.7.
 
 ## K6.13 • Draf harian bertahan saat aplikasi ditutup
 
