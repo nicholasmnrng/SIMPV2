@@ -306,6 +306,67 @@ test.describe("Team Leader di laptop", () => {
     await expect(cell(3)).toHaveText("10,00");
     await expect(page.getByTestId("kesiapan")).toHaveText("Siap diaktivasi");
   });
+
+  test("isian di sekitar Simpan draf tidak hilang setelah jadwal dimuat ulang", async ({
+    page,
+  }) => {
+    await signIn(page, "tl");
+    await page.goto(`/akun/proyek/${CODE}/jadwal`);
+    const id = await firstItem(page);
+    const cell = (w: number) =>
+      page.locator(`td[data-row-id="${id}"][data-week="${w}"]`);
+    const type = async (w: number, v: string) => {
+      await cell(w).click();
+      await page.keyboard.type(v);
+      await page.keyboard.press("Enter");
+    };
+    const save = page.getByRole("button", { name: "Simpan draf" });
+    const done = page.getByText(/Draf jadwal tersimpan pukul/).first();
+    await page
+      .getByRole("radio", { name: /Progres Item/ })
+      .first()
+      .click();
+
+    // Jawaban server ditahan; pengguna terus mengisi sesudah Simpan.
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/jadwal", async (route) => {
+      if (route.request().method() === "POST") await held;
+      await route.continue();
+    });
+    await type(1, "30");
+    await type(3, "20");
+    await save.click();
+    await expect(page.getByText("Menyimpan…").first()).toBeVisible();
+    await type(1, "40");
+    const shown = await cell(1).innerText();
+    release();
+    await expect(done).toBeVisible();
+    await page.waitForTimeout(500);
+    // Yang terlihat diterima layar harus tetap ada.
+    await expect(cell(1)).toHaveText(shown);
+    await page.unroute("**/jadwal");
+
+    // Sesudah tersimpan, tabel dapat diisi lagi.
+    await type(1, "40");
+    await type(3, "10");
+    await save.click();
+    await expect(page.getByTestId("status-simpan")).toHaveText(
+      "Semua perubahan tersimpan",
+    );
+    await page.reload();
+    await page
+      .getByRole("radio", { name: /Progres Item/ })
+      .first()
+      .click();
+    await expect(cell(1)).toHaveText("40,00");
+    await expect(cell(3)).toHaveText("10,00");
+    expect(await planState()).toEqual({
+      revision: 4,
+      status: "draf",
+      cells: 17,
+    });
+  });
 });
 
 test.describe("Peran baca dan acuan tetap", () => {
@@ -343,7 +404,7 @@ test.describe("Peran baca dan acuan tetap", () => {
     });
     expect(error).toBeNull();
     expect(await planState()).toEqual({
-      revision: 2,
+      revision: 4,
       status: "acuan",
       cells: 17,
     });

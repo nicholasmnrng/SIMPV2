@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { FormMessage } from "@/components/ui/form-field";
 import { cn } from "@/lib/utils";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/shared/file-type";
 import { commitRabImport, previewRabImport } from "../actions";
 import { codePaths, computeRab, itemValue } from "../calc";
 import { VALUE_DP } from "../decimal";
@@ -25,7 +26,6 @@ import {
   formatSigned,
 } from "./rab-grid";
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const PREVIEW_ROWS = 200;
 
 type Step = "pilih" | "pratinjau";
@@ -133,9 +133,9 @@ export function ExcelImportDialog({
 
   const check = async (sheet: string | null = null) => {
     if (!file) return;
-    if (file.size > MAX_FILE_BYTES) {
+    if (file.size > MAX_UPLOAD_BYTES) {
       setMessage(
-        "Berkas lebih dari 10 MB. Hapus gambar atau sheet yang tidak diperlukan lalu coba lagi.",
+        `Berkas lebih dari ${MAX_UPLOAD_MB} MB. Hapus gambar atau sheet yang tidak diperlukan lalu coba lagi.`,
       );
       return;
     }
@@ -224,7 +224,7 @@ export function ExcelImportDialog({
             <span className="text-[13px] text-muted-foreground">
               {file
                 ? `${Math.max(1, Math.round(file.size / 1024))} KB`
-                : "Maksimal 10 MB"}
+                : `Maksimal ${MAX_UPLOAD_MB} MB`}
             </span>
             <input
               id="rab-excel"

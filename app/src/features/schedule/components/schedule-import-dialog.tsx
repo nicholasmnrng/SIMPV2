@@ -13,12 +13,12 @@ import {
 import { FormMessage } from "@/components/ui/form-field";
 import { IssueTable } from "@/features/rab/components/excel-import-dialog";
 import { cn } from "@/lib/utils";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/shared/file-type";
 import { commitScheduleImport, previewScheduleImport } from "../actions";
 import { formatPeriodShort } from "../calendar";
 import { formatPct, PROP_DP } from "../engine";
 import type { ScheduleImportAnalysis } from "../ts-import";
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ONE = 10 ** PROP_DP;
 
 type Step = "pilih" | "pratinjau";
@@ -83,9 +83,9 @@ export function ScheduleImportDialog({
 
   const check = async (sheet: string | null = null) => {
     if (!file) return;
-    if (file.size > MAX_FILE_BYTES) {
+    if (file.size > MAX_UPLOAD_BYTES) {
       setMessage(
-        "Berkas lebih dari 10 MB. Hapus gambar atau sheet yang tidak diperlukan lalu coba lagi.",
+        `Berkas lebih dari ${MAX_UPLOAD_MB} MB. Hapus gambar atau sheet yang tidak diperlukan lalu coba lagi.`,
       );
       return;
     }
@@ -184,7 +184,7 @@ export function ScheduleImportDialog({
             <span className="text-[13px] text-muted-foreground">
               {file
                 ? `${Math.max(1, Math.round(file.size / 1024))} KB`
-                : "Maksimal 10 MB"}
+                : `Maksimal ${MAX_UPLOAD_MB} MB`}
             </span>
             <input
               id="ts-excel"

@@ -1,15 +1,14 @@
 # Rencana T16 • Supabase Cloud dan Vercel
 
-Status: hasil pemeriksaan read-only, 3 Januari 2027. Belum ada yang dijalankan di cloud. Setiap langkah di bagian 4 menunggu persetujuan.
+Status 3 Januari 2027: gladi penuh lulus di stack uji lokal. Belum ada yang dijalankan di cloud. Langkah di bagian 4 menunggu persetujuan.
 
-## 1. Yang harus diputuskan dahulu
+## 1. Keputusan pengguna, 3 Januari 2027
 
-1. **Batas unggahan Vercel (menghalangi sebagian fungsi).** Vercel menerima paling besar 4,5 MB per permintaan dan mengirim paling besar 4,5 MB per jawaban yang tidak dialirkan. Aplikasi mengizinkan 10 MB untuk Excel RAB dan jadwal, bukti ukur, dan dokumen addendum, semuanya lewat server aplikasi. Berkas di atas ±4 MB akan gagal. Unduhan arsip dan lampiran foto juga perlu diukur. Foto laporan (di bawah 4 MB) aman.
-   - Saran: unggah langsung dari peramban ke Supabase Storage dengan alamat bertanda tangan. Sementara itu turunkan batas di aplikasi menjadi 4 MB agar pesannya jelas.
-   - Pilihan lain: batas 20 MB Vercel, masih beta dan memerlukan paket Pro serta memori 4 GB.
-2. **Cadangan 30 hari (K6.14).** Supabase Pro menyimpan cadangan harian 7 hari, Team 14 hari; paket Free tidak menyediakannya. Berkas Storage tidak pernah ikut. Retensi 30 hari memerlukan pencadangan sendiri untuk database dan berkas.
-3. **Isi yang dipindahkan.** Database demo juga memuat proyek draf `SPAM-00-2027` dan 2 akun di luar akun demo. Ikut dipindahkan atau tidak?
-4. **Tujuan cloud.** Bila dipakai untuk pekerjaan nyata, sebaiknya data demo tidak dicampur di proyek Supabase yang sama.
+1. **Tujuan cloud:** hanya demonstrasi dan pengujian. Data proyek nyata tidak dimasukkan.
+2. **Isi:** hanya SIM-PIPA-01 dan enam akun demo. `SPAM-00-2027` dan dua akun lain tetap di laptop.
+3. **Unggahan:** rancangan di bagian 6 disetujui, dikerjakan setelah seminar. Sementara ini batas di Vercel 4 MB; di lokal tetap 10 MB.
+4. **Cadangan 30 hari:** rancangan di bagian 7 disetujui, otomatisasi setelah seminar.
+5. **SIM-PIPA-01** tetap proyek historis berstatus aktif. Aplikasi sudah memiliki status `arsip`: hanya baca, diubah Administrator dengan alasan, dan dapat dipulihkan. Status tidak diubah.
 
 ## 2. Kunci Supabase
 
@@ -32,23 +31,99 @@ Kunci `sb_publishable_` dan `sb_secret_` **kompatibel tanpa perubahan kode**.
 
 Isi lewat dasbor Vercel sebelum build pertama. Variabel `E2E_*`, `DEMO_*`, `REVIEW_STAGE` dan `RECOVERY_*` hanya untuk uji lokal. Lingkungan Preview jangan diarahkan ke database produksi.
 
-Pengaturan proyek Vercel: folder `app`, wilayah fungsi `sin1` (Singapura; bawaannya Amerika Serikat), Node.js 24. `engines.node` saat ini `>=24.15`, yang di Vercel akan memilih 26, sedangkan semua tes memakai 24. Ubah menjadi `24.x` sebelum membuat proyek.
+Pengaturan proyek Vercel: folder `app`, wilayah fungsi `sin1` (Singapura; bawaannya Amerika Serikat), Node.js 24. Wilayah sudah ditulis di `app/vercel.json`, dan `engines.node` sekarang `>=24.15 <25`. Batas unggahan 4 MB aktif sendiri karena Vercel mengisi `VERCEL=1` saat build; tidak perlu variabel tambahan.
 
-## 4. Urutan migrasi
+Kunci `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` sudah dibuat di laptop, terenkripsi untuk akun Windows ini di `%LOCALAPPDATA%\SIMP-rahasia`. Menyalin ke clipboard tanpa menampilkannya:
 
-Prinsip: skema dari berkas migrasi, data dari cadangan, berkas lewat Storage API. UUID tidak pernah dibuat ulang.
+```powershell
+$s = Get-Content "$env:LOCALAPPDATA\SIMP-rahasia\next-server-actions-key.dpapi" | ConvertTo-SecureString
+[Net.NetworkCredential]::new('', $s).Password | Set-Clipboard; Remove-Variable s
+```
 
-1. **Persiapan.** Bekukan demo, buat cadangan baru, catat sidik setiap tabel dan berkas. Pastikan cloud masih kosong dan versi utama PostgreSQL 17, sama dengan lokal.
-2. **Skema.** Terapkan 19 migrasi berurutan dengan `supabase db push`, didahului `--dry-run`. Langkah ini juga membuat 5 bucket privat, kebijakan akses, dan riwayat migrasi. Jangan memulihkan skema dari cadangan.
-3. **Auth.** Atur: pendaftaran mandiri mati, kata sandi minimal 8, alamat situs Vercel. Salin `auth.users` dan `auth.identities` beserta UUID dan hash kata sandi. Jangan salin sesi dan token; semua orang masuk ulang.
-4. **Data.** Muat `auth` lalu `public` dalam satu transaksi dengan `session_replication_role = replica`. Tanpa itu trigger `on_auth_user_created` membuat profil ganda dan penjaga arsip menolak data lama. Mode ini juga mematikan pemeriksaan relasi, jadi semua relasi diperiksa ulang pada langkah 6. Samakan nomor urut `audit_events`. Jangan muat isi tabel `storage`.
-5. **Berkas.** Unggah 123 berkas lewat Storage API dengan bucket, nama dan jenis berkas yang sama, tanpa menimpa. Tabel aplikasi merujuk berkas lewat nama, bukan ID objek, sehingga relasinya tetap. Metadata pemilik dan waktu unggah objek akan baru.
-6. **Verifikasi.** Bandingkan jumlah dan sidik setiap tabel, semua relasi, 123 berkas, dan 70 sidik arsip. Periksa SIM-PIPA-01: 27 laporan, 5 minggu, 1 rekap, 35 dokumen, progres 100%. Uji akses setiap peran, termasuk Owner dan orang luar proyek.
-7. **Aplikasi.** Baru setelah itu buat proyek Vercel, lalu uji HP nyata lewat HTTPS.
+## 4. Migrasi SIM-PIPA-01 ke cloud
 
-Bila verifikasi gagal sebelum dipakai: kosongkan proyek cloud dan ulangi. Database lokal tetap menjadi sumber sampai semua pemeriksaan lulus. Gladi penuh dilakukan dahulu pada stack uji lokal.
+Prinsip: skema dari berkas migrasi, data dari paket, berkas lewat Storage API. UUID, hash kata sandi dan riwayat tidak dibuat ulang. Alatnya `app/scripts/migrasi-demo.mjs`.
 
-Keamanan: cadangan memuat hash kata sandi, jadi tetap di luar repository. Kata sandi akun demo diganti sebelum alamat Vercel dibagikan. Kunci dan alamat koneksi diisi pengguna sendiri, tidak lewat percakapan.
+1. **Siapkan proyek Supabase** PostgreSQL 17, wilayah Singapura, masih kosong. Atur pendaftaran mandiri mati, kata sandi minimal 8, dan alamat situs Vercel.
+2. **Skema:** `npx supabase link`, lalu `npx supabase db push --dry-run`, lalu `npx supabase db push`. Ada 19 migrasi, termasuk 5 bucket privat. Jalankan dari `app`.
+3. **Paket baru** bila demo berubah sejak paket terakhir: `node scripts/migrasi-demo.mjs ekspor`. Database demo hanya dibaca.
+4. **Muat:** isi `MIGRASI_DB_URL` (Session pooler, port 5432), `MIGRASI_API_URL` dan `MIGRASI_SECRET_KEY` di terminal sendiri, lalu `node scripts/migrasi-demo.mjs muat`.
+5. **Periksa** kapan saja sebelum dipakai: `node scripts/migrasi-demo.mjs periksa`. Setelah ada yang masuk ke aplikasi, perintah ini melaporkan selisih pada tabel akun karena waktu masuk berubah.
+6. **Aplikasi:** baru buat proyek Vercel, lalu uji HP nyata lewat HTTPS. Ganti kata sandi akun demo sebelum alamatnya dibagikan.
+
+Semua data masuk dalam satu transaksi dengan `session_replication_role = replica`. Mode ini mematikan pemeriksaan relasi, jadi sebelum commit skrip membandingkan isi setiap tabel dengan paket dan memeriksa semua relasi dari katalog. Satu selisih membatalkan semuanya. Skrip menolak tujuan yang tidak kosong, migrasi yang berbeda, dan database demo.
+
+Berkas diunggah setelah commit. Bila unggahan atau pemeriksaan sesudahnya gagal, kosongkan proyek cloud dan ulangi.
+
+### Dependensi yang diperiksa
+
+- Semua baris dan berkas SIM-PIPA-01 hanya merujuk enam akun demo. Tidak ada yang menyebut `SPAM-00-2027` atau dua akun lain.
+- Riwayat: 138 baris proyek dan 5 baris pembuatan akun demo ikut. Delapan baris lain tetap di laptop: 2 milik SPAM, 1 pembuatan akun nonproyek, 5 sisa akun uji lama.
+- Akun `demo.admin` tidak memiliki riwayat pembuatan karena dibuat lewat skrip. Keadaan ini sama di sumber.
+- Penanda tangan tersimpan sebagai teks rekaan, tidak terikat akun. 50 foto dan 1 bukti ukur memiliki pemilik akun demo; di tujuan, pemilik objek Storage kosong karena diunggah skrip. Hak akses aplikasi tidak memakai kolom itu, dan pengunggah tetap tercatat di tabel aplikasi.
+- Sesi dan token masuk tidak dipindahkan; semua orang masuk ulang.
+
+### Hasil gladi di stack uji, 3 Januari 2027
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Tabel dan baris | 35 tabel (31 terisi), 716 baris, sama dengan sumber |
+| Relasi | 75 dari 75 valid sebelum commit |
+| Berkas | 123 berkas, 6,1 MB, isi dan jenisnya sama |
+| Sidik arsip | 70 dari 70 cocok |
+| Proyek | SIM-PIPA-01, 6 akun, 8 pekerjaan, 27 laporan disetujui, 5 minggu disahkan, 1 rekap, 35 dokumen, progres 100% |
+| Relasi sengaja dirusak | transaksi batal, tujuan tetap kosong |
+| Muat kedua kali | ditolak |
+| Aplikasi | enam akun masuk dengan kata sandi lama; orang luar proyek tidak melihat isi proyek dan unduhannya ditolak |
+| Lama | sekitar 11 detik di lokal; cloud akan lebih lama |
+
+Yang belum terbukti: sambungan Supabase Cloud, versi layanan Auth di sana, dan kunci `sb_` pada proyek cloud.
+
+## 5. Ukuran berkas
+
+Batas Vercel 4,5 MB berlaku untuk unggahan dan untuk jawaban yang tidak dialirkan.
+
+| Berkas | Terbesar |
+| --- | --- |
+| Arsip PDF | 55 KB |
+| Arsip Excel | 205 KB |
+| Pratinjau | 55 KB |
+| Lampiran Oktober, 31 hari dan 52 foto, PDF | 2,5 MB |
+| Lampiran yang sama, Excel | 1,9 MB |
+| Excel acuan kantor (hanya lokal) | 6,4 MB, **melebihi batas** |
+| Excel demo 500 m | 8 KB |
+
+Data demo aman. Lampiran dengan foto HP asli dapat melewati 4,5 MB: foto dikecilkan ke 1600 px, umumnya di bawah 1 MB, sehingga sekitar 5–10 foto sudah mendekati batas. Saat seminar pilih rentang tanggal pendek. Setelah seminar, unduhan dialirkan atau diarahkan ke alamat bertanda tangan.
+
+## 6. Rancangan unggahan langsung (setelah seminar)
+
+1. Peramban meminta izin unggah. Server memeriksa peran, proyek, status, jenis dan ukuran yang dinyatakan, lalu membuat signed upload URL untuk satu nama berkas acak.
+2. Peramban mengunggah ke bucket privat. Bucket menolak jenis dan ukuran di luar ketentuannya.
+3. Peramban melapor selesai. Server membaca ukuran dan byte awal berkas, memeriksa hak lagi, lalu mencatatnya. Berkas yang tidak sah dihapus.
+4. Excel impor memakai bucket sementara dan dibaca server dari sana. Berkas yang tidak jadi dipakai dibersihkan berkala.
+
+## 7. Rancangan cadangan 30 hari (setelah seminar)
+
+- Tugas harian di luar Supabase dan Vercel: `pg_dump` untuk database dan salinan semua berkas Storage, dengan daftar sidik SHA-256.
+- Disimpan terenkripsi di tempat terpisah, dihapus otomatis setelah 30 hari, dan memberi tahu bila gagal.
+- Pemulihan dicoba setiap bulan pada database terpisah. Dasarnya `npm run test:recovery`.
+
+## 8. Rencana proyek demo kedua (belum dibuat)
+
+Tujuan: memperagakan input langsung pada 4 Januari 2027 tanpa menyentuh SIM-PIPA-01.
+
+| Hal | Usulan |
+| --- | --- |
+| Kode dan nama | `SIM-PIPA-02`, Pemasangan Jaringan Pipa Air Bersih 300 m (rekaan) |
+| Masa kontrak | Senin 21 Desember 2026 – Minggu 17 Januari 2027, 4 minggu |
+| Tim | enam akun demo yang sama, dengan peran yang sama |
+| RAB dan jadwal | 5 pekerjaan, diimpor dari satu Excel rekaan di bawah 1 MB |
+| Sudah terisi | 12 laporan Senin–Sabtu disetujui; minggu 1 dan 2 disahkan; realisasi sedikit di bawah rencana agar deviasi terlihat |
+| Dibiarkan kosong | laporan 4 Januari |
+
+Alur di panggung, sekitar 5 menit: PIC membuat laporan 4 Januari di HP, mengisi volume dan satu foto; Inspector menambah satu pekerjaan; PIC mengirim; Team Leader meminta revisi atau menyetujui; dokumen harian diterbitkan; dashboard Team Leader dan Owner dibuka. Progres resmi tidak berubah sampai minggu 3 disahkan. Itu perlu dijelaskan, bukan kesalahan.
+
+Pembuatan: lewat aplikasi atau skrip yang memakai jalur aplikasi, diuji dahulu di stack uji. Yang perlu diputuskan: dibuat di cloud setelah SIM-PIPA-01 lulus pemeriksaan (disarankan, sumber lokal tetap bersih), atau di database demo lokal sebagai cadangan bila internet bermasalah.
 
 ## Sumber
 

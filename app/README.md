@@ -4,7 +4,7 @@ Kerangka Next.js (App Router, TypeScript strict, Tailwind CSS) untuk SIMP 2.0. T
 
 ## Prasyarat
 
-- Node.js 24.15 atau lebih baru (diuji dengan 24.19.0) dan npm 11.
+- Node.js 24.x, minimal 24.15 (diuji dengan 24.24.0) dan npm 11.
 - Tidak perlu variabel lingkungan untuk T00. `.env.example` hanya mencatat nama variabel Supabase untuk tahap berikutnya.
 
 ## Perintah (Windows PowerShell)

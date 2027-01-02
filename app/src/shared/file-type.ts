@@ -1,5 +1,12 @@
-/** Batas berkas dokumen dan bukti (sama dengan batas bucket). */
-export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+/**
+ * Batas unggahan Excel, dokumen dan bukti. 10 MB sama dengan batas bucket;
+ * build di Vercel memakai 4 MB (next.config.ts) karena permintaan di atas
+ * 4,5 MB ditolak Vercel sebelum sampai ke aplikasi.
+ */
+export const MAX_UPLOAD_MB = Number(
+  process.env.NEXT_PUBLIC_UPLOAD_MAX_MB || "10",
+);
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 
 /** Jenis berkas dari isinya, bukan dari nama. */
 export function documentType(

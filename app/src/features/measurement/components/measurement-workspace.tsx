@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/use-hydrated";
 import { newUuid } from "@/lib/uuid";
 import { actionFailure } from "@/shared/action-error";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/shared/file-type";
 import { useUnsavedGuard } from "@/shared/unsaved";
 import {
   approveMeasurement,
@@ -226,6 +227,13 @@ export function MeasurementWorkspace(props: Props) {
 
   const attach = (file: File) =>
     run("bukti", async () => {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        setNotice({
+          status: "error",
+          message: `Berkas lebih dari ${MAX_UPLOAD_MB} MB.`,
+        });
+        return;
+      }
       // Bukti menempel pada draf, jadi draf harus sudah ada.
       const target = draft && !dirty ? draft : await save();
       if (!target) return;
@@ -377,7 +385,7 @@ export function MeasurementWorkspace(props: Props) {
                 id="berkas-bukti-hint"
                 className="text-[13px] text-muted-foreground"
               >
-                PDF, JPEG atau PNG, maksimal 10 MB.
+                PDF, JPEG atau PNG, maksimal {MAX_UPLOAD_MB} MB.
               </p>
             </div>
           ) : null}

@@ -13,6 +13,7 @@ import {
 import { FormMessage } from "@/components/ui/form-field";
 import { IssueTable } from "@/features/rab/components/excel-import-dialog";
 import type { ChangeImport } from "@/features/rab/import/change-format";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/shared/file-type";
 import { previewChangeImport } from "../change-actions";
 
 /**
@@ -43,6 +44,10 @@ export function ChangeImportButton({
   };
   const check = async () => {
     if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setMessage(`Berkas lebih dari ${MAX_UPLOAD_MB} MB.`);
+      return;
+    }
     setBusy(true);
     setMessage(null);
     const data = new FormData();

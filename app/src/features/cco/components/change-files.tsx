@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-field";
 import { cn } from "@/lib/utils";
 import { newUuid } from "@/lib/uuid";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/shared/file-type";
 import {
   type ChangeResult,
   removeChangeFile,
@@ -52,7 +53,12 @@ export function ChangeFiles({
       editable={editable}
       busy={busy}
       onAdd={(file) =>
-        void run(() => {
+        void run(async () => {
+          if (file.size > MAX_UPLOAD_BYTES)
+            return {
+              status: "error",
+              message: `Berkas lebih dari ${MAX_UPLOAD_MB} MB.`,
+            };
           const data = new FormData();
           data.set("projectId", projectId);
           data.set("changeId", changeId);
@@ -172,7 +178,7 @@ function FileGroup({
             <span className="sr-only"> {title.toLowerCase()}</span>
           </label>
           <p id={`${id}-hint`} className="text-[12px] text-muted-foreground">
-            {hint} PDF, JPEG atau PNG, maksimal 10 MB.
+            {hint} PDF, JPEG atau PNG, maksimal {MAX_UPLOAD_MB} MB.
           </p>
         </div>
       ) : null}

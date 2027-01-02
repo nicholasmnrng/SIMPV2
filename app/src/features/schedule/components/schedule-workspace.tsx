@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import type * as React from "react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -272,7 +272,10 @@ function ScheduleEditor({
   const [selection, setSelection] = useState<GridSelection | null>(null);
   const [rangeMode, setRangeMode] = useState(false);
   const [notice, setNotice] = useState(persistence?.initialNotice ?? "");
-  const [saving, setSaving] = useState(false);
+  // Tertunda sampai data tersimpan terpasang, bukan hanya sampai server menjawab.
+  // Selama itu jadwal terkunci: isian baru akan hilang saat editor dipasang ulang.
+  const [saving, startSaving] = useTransition();
+  const canEdit = editable && !saving;
   const [detail, setDetail] = useState<{
     id: string;
     week: number | null;
@@ -433,17 +436,17 @@ function ScheduleEditor({
 
   const actions: GridActions = {
     commit: (id, week, text) => {
-      if (editable) editor.commit(id, week, text, mode);
+      if (canEdit) editor.commit(id, week, text, mode);
     },
     clear: (t) => {
-      if (!editable || !t.length) return;
+      if (!canEdit || !t.length) return;
       editor.clear(t);
       setNotice(
         `${t.reduce((s, x) => s + x.weeks.length, 0)} sel dikosongkan.`,
       );
     },
     paste: (rowIndex, week, matrix) => {
-      if (!editable) return;
+      if (!canEdit) return;
       const writes: { id: string; week: number; text: string }[] = [];
       let skipped = 0;
       let outRows = 0;
@@ -481,13 +484,13 @@ function ScheduleEditor({
       );
     },
     undo: () => {
-      if (editor.canUndo) {
+      if (canEdit && editor.canUndo) {
         editor.undo();
         setNotice("Perubahan terakhir dibatalkan (undo).");
       }
     },
     redo: () => {
-      if (editor.canRedo) {
+      if (canEdit && editor.canRedo) {
         editor.redo();
         setNotice("Perubahan diulang (redo).");
       }
@@ -519,22 +522,20 @@ function ScheduleEditor({
     }
     if (persistence) {
       if (saving) return;
-      setSaving(true);
       const ready = !summary.ready
         ? " Jadwal belum lengkap."
         : persistence.blockers?.length
           ? " Jadwal lengkap; aktivasi menunggu identitas kontrak."
           : " Jadwal siap diaktivasi.";
-      void persistence
-        .save(
+      startSaving(async () => {
+        const r = await persistence.save(
           schedule,
           basisSnapshot(basis, { previous: saved.basis, schedule }),
-        )
-        .then((r) => {
-          if (r.ok) editor.markSaved();
-          setNotice(r.ok ? `${r.message}${ready}` : r.message);
-        })
-        .finally(() => setSaving(false));
+        );
+        // Gagal (termasuk revisi usang): isian tetap di editor.
+        if (r.ok) editor.markSaved();
+        startSaving(() => setNotice(r.ok ? `${r.message}${ready}` : r.message));
+      });
       return;
     }
     try {
@@ -862,7 +863,7 @@ function ScheduleEditor({
             <button
               type="button"
               className={menuItem}
-              disabled={!editor.canUndo}
+              disabled={!editor.canUndo || saving}
               onClick={actions.undo}
             >
               <Undo2 aria-hidden className="size-4" /> Undo
@@ -870,7 +871,7 @@ function ScheduleEditor({
             <button
               type="button"
               className={menuItem}
-              disabled={!editor.canRedo}
+              disabled={!editor.canRedo || saving}
               onClick={actions.redo}
             >
               <Redo2 aria-hidden className="size-4" /> Redo
@@ -906,7 +907,7 @@ function ScheduleEditor({
     <>
       <Button
         variant="outline"
-        disabled={!dirty}
+        disabled={!dirty || saving}
         title={
           !dirty && syncPending
             ? "Batalkan hanya mengembalikan isian jadwal. Perubahan RAB tidak dibatalkan dari Time Schedule."
@@ -1079,6 +1080,7 @@ function ScheduleEditor({
             <Button
               variant="outline"
               size="sm"
+              disabled={saving}
               onClick={() => {
                 editor.removeRows(sync.removed);
                 setNotice(
@@ -1101,6 +1103,7 @@ function ScheduleEditor({
           <Button
             variant="outline"
             size="sm"
+            disabled={saving}
             onClick={() => editor.removeWeeksOutside(W)}
           >
             Hapus isian di luar periode
@@ -1124,6 +1127,7 @@ function ScheduleEditor({
               {editable ? (
                 <Button
                   variant="outline"
+                  disabled={saving}
                   onClick={() => setDist({ targets: null })}
                 >
                   <Shuffle aria-hidden /> Distribusi
@@ -1217,7 +1221,7 @@ function ScheduleEditor({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!targets.length}
+                        disabled={!targets.length || saving}
                         onClick={() => setDist({ targets })}
                       >
                         <Shuffle aria-hidden /> Distribusi Merata
@@ -1225,7 +1229,7 @@ function ScheduleEditor({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!targets.length}
+                        disabled={!targets.length || saving}
                         onClick={() => {
                           setFillText("");
                           setFillOpen(true);
@@ -1236,7 +1240,7 @@ function ScheduleEditor({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!targets.length}
+                        disabled={!targets.length || saving}
                         onClick={() => actions.clear(targets)}
                       >
                         <Eraser aria-hidden /> Kosongkan
@@ -1274,7 +1278,7 @@ function ScheduleEditor({
                     size="icon"
                     aria-label="Undo"
                     title="Undo (Ctrl+Z)"
-                    disabled={!editor.canUndo}
+                    disabled={!editor.canUndo || saving}
                     onClick={actions.undo}
                   >
                     <Undo2 aria-hidden />
@@ -1284,7 +1288,7 @@ function ScheduleEditor({
                     size="icon"
                     aria-label="Redo"
                     title="Redo (Ctrl+Y)"
-                    disabled={!editor.canRedo}
+                    disabled={!editor.canRedo || saving}
                     onClick={actions.redo}
                   >
                     <Redo2 aria-hidden />
@@ -1336,7 +1340,7 @@ function ScheduleEditor({
             groups={groups}
             calendar={calendar}
             mode={mode}
-            editable={editable}
+            editable={canEdit}
             collapsed={collapsed}
             currentWeek={currentWeek}
             realization={realization}
@@ -1359,7 +1363,7 @@ function ScheduleEditor({
             calendar={calendar}
             mode={mode}
             onMode={setMode}
-            editable={editable}
+            editable={canEdit}
             collapsed={collapsed}
             onToggle={actions.toggle}
             detailId={detail?.id ?? null}

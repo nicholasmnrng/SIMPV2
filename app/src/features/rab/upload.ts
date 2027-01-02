@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/shared/file-type";
 import type { createSupabaseServerClient } from "@/shared/supabase/server";
 
 /*
@@ -11,9 +12,6 @@ import type { createSupabaseServerClient } from "@/shared/supabase/server";
 type Supabase = NonNullable<
   Awaited<ReturnType<typeof createSupabaseServerClient>>
 >;
-
-/** Batas berkas impor (sesuai experimental.serverActions.bodySizeLimit). */
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 export interface Upload {
   bytes: Uint8Array;
@@ -27,11 +25,10 @@ export async function readUpload(
   const file = data.get("file");
   if (!(file instanceof File) || file.size === 0)
     return { ok: false, message: "Pilih berkas Excel (.xlsx)." };
-  if (file.size > MAX_FILE_BYTES)
+  if (file.size > MAX_UPLOAD_BYTES)
     return {
       ok: false,
-      message:
-        "Berkas lebih dari 10 MB. Hapus gambar atau sheet yang tidak diperlukan lalu coba lagi.",
+      message: `Berkas lebih dari ${MAX_UPLOAD_MB} MB. Hapus gambar atau sheet yang tidak diperlukan lalu coba lagi.`,
     };
   if (/\.xls$/i.test(file.name))
     return {

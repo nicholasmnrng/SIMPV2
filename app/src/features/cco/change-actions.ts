@@ -9,7 +9,11 @@ import {
 } from "@/features/rab/import/change-format";
 import { readUpload } from "@/features/rab/upload";
 import { type DbError, messageForDbError } from "@/features/team/db-errors";
-import { documentType, MAX_DOCUMENT_BYTES } from "@/shared/file-type";
+import {
+  documentType,
+  MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_MB,
+} from "@/shared/file-type";
 import { isUuid } from "@/shared/form-state";
 import type { Json } from "@/shared/supabase/database.types";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
@@ -151,9 +155,9 @@ export async function uploadChangeFile(data: FormData): Promise<ChangeResult> {
   if (
     !(file instanceof File) ||
     file.size === 0 ||
-    file.size > MAX_DOCUMENT_BYTES
+    file.size > MAX_UPLOAD_BYTES
   )
-    return plain("Berkas kosong atau lebih dari 10 MB.");
+    return plain(`Berkas kosong atau lebih dari ${MAX_UPLOAD_MB} MB.`);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = documentType(bytes);
   if (!type) return plain("Gunakan berkas PDF, JPEG atau PNG.");
