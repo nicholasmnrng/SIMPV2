@@ -71,6 +71,7 @@ export function ContractForm({
   return (
     <form
       action={action}
+      data-gagal-simpan={state.status === "error" || undefined}
       noValidate
       className="flex flex-col gap-4"
       aria-label="Identitas kontrak"

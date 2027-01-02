@@ -23,7 +23,11 @@ export function EndMemberForm({
   );
   const id = `akhir-${memberId}`;
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <form
+      action={action}
+      data-gagal-simpan={state.status === "error" || undefined}
+      className="flex flex-wrap items-end gap-2"
+    >
       <input type="hidden" name="memberId" value={memberId} />
       <div className="flex flex-col gap-1">
         <label htmlFor={id} className="text-[13px] text-muted-foreground">

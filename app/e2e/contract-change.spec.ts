@@ -11,6 +11,7 @@ import {
   prepareActivation,
   removeProjectFiles,
   runTag,
+  SELF_REASON,
   serviceClient,
   signedInClient,
   TEST_PASSWORD,
@@ -220,6 +221,7 @@ test.beforeAll(async ({ browser }) => {
       p_approval: saved.data.approval_id,
       p_expected_version: saved.data.draft_version,
       p_operation_id: randomUUID(),
+      p_self_reason: SELF_REASON,
     });
     if (done.error) throw new Error(done.error.message);
   }
@@ -474,6 +476,7 @@ test("CC-08: hasil ukur minggu peralihan dibagi ke dua kontrak", async () => {
   await measured.fill("400");
   await expect(part("Kontrak awal")).toHaveValue("100");
   await shots(tl, "minggu-peralihan");
+  await tl.getByLabel("Alasan mengesahkan sendiri").fill(SELF_REASON);
   await tl.getByRole("button", { name: "Sahkan Minggu" }).click();
   await expect(tl.getByRole("status").first()).toContainText(
     "Disahkan Rina Team Leader",

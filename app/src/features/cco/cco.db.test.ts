@@ -8,6 +8,7 @@ import type { Json } from "@/shared/supabase/database.types";
 import {
   addMember,
   approveDay,
+  attachEvidence,
   cleanup,
   createProject,
   createUser,
@@ -15,6 +16,7 @@ import {
   prepareActivation,
   removeProjectFiles,
   runTag,
+  SELF_REASON,
   serviceClient,
   signedInClient,
   wibDate,
@@ -138,10 +140,13 @@ describe("CCO dan addendum", () => {
       })
       .single();
     if (error) throw new Error(error.message);
+    if (daily !== volume)
+      await attachEvidence(as("tl"), project, data.approval_id);
     const done = await as("tl").rpc("approve_measurement", {
       p_approval: data.approval_id,
       p_expected_version: data.draft_version,
       p_operation_id: randomUUID(),
+      p_self_reason: SELF_REASON,
     });
     return { ...data, error: done.error };
   };

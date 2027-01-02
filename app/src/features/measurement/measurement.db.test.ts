@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   addMember,
   approveDay,
+  attachEvidence,
   cleanup,
   createProject,
   createUser,
@@ -14,6 +15,7 @@ import {
   prepareActivation,
   removeProjectFiles,
   runTag,
+  SELF_REASON,
   serviceClient,
   signedInClient,
   wibDate,
@@ -90,11 +92,13 @@ describe("hasil ukur mingguan", () => {
     d: { approval_id: string; draft_version: number },
     op = randomUUID(),
     who = "tl",
+    selfReason = SELF_REASON,
   ) =>
     as(who).rpc("approve_measurement", {
       p_approval: d.approval_id,
       p_expected_version: d.draft_version,
       p_operation_id: op,
+      p_self_reason: selfReason,
     });
   interface Week {
     week: number;
@@ -259,6 +263,12 @@ describe("hasil ukur mingguan", () => {
       measured: "390",
       reason: "Ukur bersama kontraktor",
     });
+    // K3: selisih wajib berbukti. K1: pengisi yang mengesahkan wajib beralasan.
+    expect((await approve(d)).error?.message).toContain("Lampirkan bukti ukur");
+    await attachEvidence(as("tl"), project, d.approval_id);
+    expect((await approve(d, randomUUID(), "tl", "")).error?.message).toContain(
+      "alasan mengesahkan sendiri",
+    );
     const op = randomUUID();
     const same = await Promise.all([approve(d, op), approve(d, op)]);
     expect(same.map((r) => r.error)).toEqual([null, null]);
@@ -266,10 +276,14 @@ describe("hasil ukur mingguan", () => {
 
     const events = await admin
       .from("audit_events")
-      .select("id")
+      .select("changes")
       .eq("project_id", project)
       .eq("operation", "measurement.approve");
     expect(events.data).toHaveLength(1);
+    expect(events.data?.[0]?.changes).toMatchObject({
+      self_approval: true,
+      self_reason: SELF_REASON,
+    });
     const kept = await as("tl")
       .from("measured_items")
       .select("daily_volume, measured_volume, reason")
@@ -282,7 +296,9 @@ describe("hasil ukur mingguan", () => {
     });
     const meta = await as("tl")
       .from("measurement_approvals")
-      .select("contract_version_id, plan_id, approved_name, approved_at")
+      .select(
+        "contract_version_id, plan_id, approved_name, approved_at, self_approval_reason",
+      )
       .eq("id", d.approval_id)
       .single();
     expect(meta.data).toEqual({
@@ -290,6 +306,7 @@ describe("hasil ukur mingguan", () => {
       plan_id: expect.any(String),
       approved_name: "Rina Team Leader",
       approved_at: expect.any(String),
+      self_approval_reason: SELF_REASON,
     });
     const sources = await as("tl")
       .from("measurement_sources")

@@ -14,7 +14,12 @@ export function LoginForm() {
     {},
   );
   return (
-    <form action={action} noValidate className="flex flex-col gap-4">
+    <form
+      action={action}
+      data-tanpa-jaga=""
+      noValidate
+      className="flex flex-col gap-4"
+    >
       {state.message ? (
         <p
           role="alert"

@@ -69,6 +69,8 @@ export function MeasurementWorkspace(props: Props) {
     shown?.isDraft ? { id: shown.id, version: shown.draftVersion } : null,
   );
   const [dirty, setDirty] = useState(false);
+  const [savedByMe, setSavedByMe] = useState(shown?.measuredByMe ?? false);
+  const [selfReason, setSelfReason] = useState("");
   const [busy, setBusy] = useState<"simpan" | "sahkan" | "bukti" | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [showErrors, setShowErrors] = useState(false);
@@ -88,6 +90,15 @@ export function MeasurementWorkspace(props: Props) {
   );
   const isRevision = revising || (shown?.isDraft && shown.versionNo > 1);
   const reasonMissing = Boolean(isRevision) && (reason ?? "").trim().length < 3;
+
+  // Menyimpan menjadikan pengguna ini pengisi; draf rekan boleh disahkan apa adanya.
+  const own = draft === null || dirty || drift || savedByMe;
+  const selfMissing = own && selfReason.trim().length < 3;
+  const evidence = revising && !draft ? [] : props.evidence;
+  const evidenceRequired = [...checks.values()].some(
+    (c) => (c.difference ?? 0n) !== 0n,
+  );
+  const evidenceMissing = evidenceRequired && evidence.length === 0;
 
   const change = (id: string, patch: Partial<EntryRow>) => {
     edits.current += 1;
@@ -145,6 +156,7 @@ export function MeasurementWorkspace(props: Props) {
     }
     const next = { id: res.approvalId, version: res.draftVersion };
     setDraft(next);
+    setSavedByMe(true);
     if (edits.current === at) setDirty(false);
     return next;
   };
@@ -183,6 +195,19 @@ export function MeasurementWorkspace(props: Props) {
         });
         return;
       }
+      if (evidenceMissing) {
+        setNotice({
+          status: "error",
+          message:
+            "Lampirkan bukti ukur karena hasil ukur berbeda dari laporan harian.",
+        });
+        document.getElementById("berkas-bukti")?.focus();
+        return;
+      }
+      if (selfMissing && !reasonMissing) {
+        document.getElementById("alasan-sendiri")?.focus();
+        return;
+      }
       // Percobaan ulang setelah koneksi putus memakai draf dan ID operasi sama.
       const same = draft !== null && !dirty && !drift;
       const saved = same ? draft : await save();
@@ -193,6 +218,7 @@ export function MeasurementWorkspace(props: Props) {
         approvalId: saved.id,
         draftVersion: saved.version,
         operationId: operation.current,
+        selfReason,
       });
       operation.current = null;
       if (res.status === "error") setNotice(res);
@@ -221,7 +247,6 @@ export function MeasurementWorkspace(props: Props) {
       </p>
     );
 
-  const evidence = revising && !draft ? [] : props.evidence;
   return (
     <div className="flex flex-col gap-4">
       {isRevision && editable ? (
@@ -276,10 +301,14 @@ export function MeasurementWorkspace(props: Props) {
           className="rounded-lg border bg-card px-4 py-3"
         >
           <h2 id="judul-bukti" className="text-sm font-semibold">
-            Bukti ukur{" "}
-            <span className="font-normal text-muted-foreground">
-              (opsional)
-            </span>
+            Bukti ukur
+            {editable ? (
+              <span className="font-normal text-muted-foreground">
+                {evidenceRequired
+                  ? " (wajib karena ada selisih)"
+                  : " (opsional)"}
+              </span>
+            ) : null}
           </h2>
           <ul className="mt-1 text-sm">
             {evidence.map((f) => (
@@ -353,6 +382,30 @@ export function MeasurementWorkspace(props: Props) {
             </div>
           ) : null}
         </section>
+      ) : null}
+
+      {editable && own ? (
+        <Field
+          id="alasan-sendiri"
+          label="Alasan mengesahkan sendiri"
+          error={
+            showErrors && selfMissing
+              ? "Alasan mengesahkan sendiri wajib diisi."
+              : undefined
+          }
+          hint="Diisi saat mengesahkan karena Anda juga mengisi hasil ukur ini. Alasannya tercatat."
+        >
+          {(a) => (
+            <textarea
+              {...a}
+              rows={2}
+              maxLength={500}
+              value={selfReason}
+              onChange={(e) => setSelfReason(e.currentTarget.value)}
+              className={textareaClass}
+            />
+          )}
+        </Field>
       ) : null}
 
       {!editable && canEdit ? (

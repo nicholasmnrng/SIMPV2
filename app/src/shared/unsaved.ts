@@ -51,6 +51,38 @@ export async function settleUnsaved(
   return !hasUnsaved(reason);
 }
 
+const fieldEdited = (
+  f: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+): boolean => {
+  if (f instanceof HTMLSelectElement)
+    return [...f.options].some((o) => o.selected !== o.defaultSelected);
+  return f instanceof HTMLInputElement && ["checkbox", "radio"].includes(f.type)
+    ? f.checked !== f.defaultChecked
+    : f.value !== f.defaultValue;
+};
+
+/**
+ * Formulir biasa (tanpa state React) yang sedang diisi, atau yang gagal disimpan
+ * (`data-gagal-simpan`). Halaman sebelumnya tetap ada di DOM secara tersembunyi,
+ * jadi hanya formulir yang terlihat yang dihitung kecuali diminta semuanya.
+ */
+export function formEdited(includeHidden = false): boolean {
+  return [
+    ...document.querySelectorAll<HTMLFormElement>(
+      "form:not([data-tanpa-jaga])",
+    ),
+  ].some(
+    (form) =>
+      (includeHidden || form.checkVisibility()) &&
+      (form.hasAttribute("data-gagal-simpan") ||
+        [
+          ...form.querySelectorAll<
+            HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+          >("input:not([type=hidden]), textarea, select"),
+        ].some(fieldEdited)),
+  );
+}
+
 /** Formulir dengan tombol simpan: ingatkan sebelum isiannya ditinggalkan. */
 export function useUnsavedGuard(dirty: boolean, guardNavigation = true) {
   useEffect(() => {

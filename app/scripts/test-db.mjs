@@ -6,35 +6,27 @@
  * npm run test:db [-- berkas]        migrasi baru diterapkan, tanpa reset
  * npm run test:db:reset [-- berkas]  database uji dibangun ulang dari nol
  */
-import { execFileSync, execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
   cpSync,
   mkdirSync,
   readFileSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { fileURLToPath } from "node:url";
-
-const PROJECT = "simp-v2-uji";
-const API_URL = "http://127.0.0.1:56321";
-const WORKDIR = ".supabase-uji";
-// Huruf drive kapital: Vitest di Windows gagal memuat tes dari `c:\`.
-const root = realpathSync
-  .native(fileURLToPath(new URL("..", import.meta.url)))
-  .replace(/^[a-z]:/, (d) => d.toUpperCase());
+import {
+  API_URL,
+  PROJECT,
+  root,
+  status,
+  supabase,
+  testEnvironment,
+  WORKDIR,
+} from "./uji-env.mjs";
 
 const args = process.argv.slice(2);
 const reset = args.includes("--reset");
 const tests = args.filter((a) => a !== "--reset");
-
-const supabase = (command, stdio = "inherit") =>
-  execSync(`npx supabase ${command} --workdir ${WORKDIR}`, {
-    cwd: root,
-    stdio,
-    encoding: "utf8",
-  });
 
 /** Salinan konfigurasi dan migrasi aplikasi dengan nama dan port sendiri. */
 function prepare() {
@@ -54,15 +46,6 @@ function prepare() {
   writeFileSync(`${target}/config.jsonc`, config);
 }
 
-function status() {
-  try {
-    const out = supabase("status -o json", ["ignore", "pipe", "ignore"]);
-    return JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
-  } catch {
-    return null;
-  }
-}
-
 prepare();
 const running = status()?.API_URL === API_URL;
 let failed = false;
@@ -73,9 +56,7 @@ try {
       "start -x studio,postgres-meta,realtime,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor",
       ["ignore", "ignore", "inherit"],
     );
-  const env = status();
-  if (env?.API_URL !== API_URL)
-    throw new Error("Stack uji tidak aktif di port 56321. Tes dibatalkan.");
+  const env = testEnvironment();
   supabase(reset ? "db reset" : "migration up");
   execFileSync(
     process.execPath,
@@ -89,13 +70,7 @@ try {
     {
       cwd: root,
       stdio: "inherit",
-      env: {
-        ...process.env,
-        SIMP_TEST_DB: PROJECT,
-        NEXT_PUBLIC_SUPABASE_URL: env.API_URL,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: env.ANON_KEY,
-        SUPABASE_SERVICE_ROLE_KEY: env.SERVICE_ROLE_KEY,
-      },
+      env,
     },
   );
 } catch (e) {

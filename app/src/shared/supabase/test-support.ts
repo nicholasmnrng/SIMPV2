@@ -556,6 +556,32 @@ export interface SealItem {
   parts?: { version: string; volume: string }[];
 }
 
+/** K1: pengisi dan pengesah orang yang sama pada data uji. */
+export const SELF_REASON = "Data uji sintetis";
+
+/** Unggah dan catat satu bukti ukur sintetis pada draf. */
+export async function attachEvidence(
+  tl: Db,
+  projectId: string,
+  approvalId: string,
+): Promise<void> {
+  const id = crypto.randomUUID();
+  const path = `${projectId}/${approvalId}/${id}.pdf`;
+  const put = await tl.storage
+    .from("bukti-ukur")
+    .upload(path, new TextEncoder().encode("%PDF-1.4 uji"), {
+      contentType: "application/pdf",
+    });
+  if (put.error) throw new Error(`bukti: ${put.error.message}`);
+  const { error } = await tl.rpc("set_measurement_evidence", {
+    p_id: id,
+    p_approval: approvalId,
+    p_path: path,
+    p_name: "bukti-uji.pdf",
+  });
+  if (error) throw new Error(`bukti: ${error.message}`);
+}
+
 /** Isi dan sahkan hasil ukur satu minggu lewat fungsi yang sama dengan layar. */
 export async function sealWeek(
   tl: Db,
@@ -581,10 +607,14 @@ export async function sealWeek(
     })
     .single();
   if (error) throw new Error(`sealWeek ${week} simpan: ${error.message}`);
+  // K3: selisih wajib berbukti.
+  if (items.some((i) => (i.measured ?? i.daily) !== i.daily))
+    await attachEvidence(tl, projectId, data.approval_id);
   const done = await tl.rpc("approve_measurement", {
     p_approval: data.approval_id,
     p_expected_version: data.draft_version,
     p_operation_id: crypto.randomUUID(),
+    p_self_reason: SELF_REASON,
   });
   if (done.error) throw new Error(`sealWeek ${week}: ${done.error.message}`);
   return data.approval_id;

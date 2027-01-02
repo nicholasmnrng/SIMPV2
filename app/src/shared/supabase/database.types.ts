@@ -1087,6 +1087,7 @@ export type Database = {
           plan_id: string | null;
           project_id: string;
           revision_reason: string | null;
+          self_approval_reason: string | null;
           updated_at: string;
           version_no: number;
         };
@@ -1105,6 +1106,7 @@ export type Database = {
           plan_id?: string | null;
           project_id: string;
           revision_reason?: string | null;
+          self_approval_reason?: string | null;
           updated_at?: string;
           version_no: number;
         };
@@ -1122,6 +1124,7 @@ export type Database = {
           plan_id?: string | null;
           project_id?: string;
           revision_reason?: string | null;
+          self_approval_reason?: string | null;
           updated_at?: string;
           version_no?: number;
         };
@@ -1807,6 +1810,7 @@ export type Database = {
           p_approval: string;
           p_expected_version: number;
           p_operation_id: string;
+          p_self_reason?: string;
         };
         Returns: undefined;
       };

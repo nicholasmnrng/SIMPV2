@@ -18,6 +18,7 @@ import {
 import { notificationsChanged } from "@/features/notifications/signal";
 import { actionFailure } from "@/shared/action-error";
 import type { FormState } from "@/shared/form-state";
+import { useUnsavedGuard } from "@/shared/unsaved";
 import { newUuid } from "../photo-utils";
 
 const OFFLINE = "Belum terkirim. Periksa koneksi, lalu coba lagi.";
@@ -69,6 +70,7 @@ function ReasonDialog({
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
   const { pending, error, decide } = useDecision();
+  useUnsavedGuard(open && reason.trim() !== "");
   const submit = async () => {
     if (reason.trim().length < 3) {
       setMissing(true);
@@ -278,7 +280,11 @@ export function EngineerNoteForm({
     {},
   );
   return (
-    <form action={action} className="mt-3 flex flex-col gap-2">
+    <form
+      action={action}
+      data-gagal-simpan={state.status === "error" || undefined}
+      className="mt-3 flex flex-col gap-2"
+    >
       <input type="hidden" name="revisionId" value={revisionId} />
       <input type="hidden" name="noteId" value={noteId} />
       <Field

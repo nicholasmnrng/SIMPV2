@@ -16,7 +16,12 @@ export function NewAccountForm() {
   const v = state.values ?? {};
   const e = state.errors ?? {};
   return (
-    <form action={action} noValidate className="flex flex-col gap-3">
+    <form
+      action={action}
+      data-gagal-simpan={state.status === "error" || undefined}
+      noValidate
+      className="flex flex-col gap-3"
+    >
       <FormMessage status={state.status}>{state.message}</FormMessage>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="account-name" label="Nama lengkap" error={e.fullName}>

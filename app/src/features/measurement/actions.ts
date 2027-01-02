@@ -76,6 +76,8 @@ export async function approveMeasurement(input: {
   approvalId: string;
   draftVersion: number;
   operationId: string;
+  /** K1: wajib bila pengesah juga mengisi hasil ukurnya. */
+  selfReason: string;
 }): Promise<MeasurementResult> {
   if (
     !isUuid(input?.approvalId) ||
@@ -89,6 +91,7 @@ export async function approveMeasurement(input: {
     p_approval: input.approvalId,
     p_expected_version: input.draftVersion,
     p_operation_id: input.operationId,
+    p_self_reason: String(input.selfReason ?? ""),
   });
   if (error)
     return failed(
@@ -100,7 +103,7 @@ export async function approveMeasurement(input: {
   return { status: "ok", ...input };
 }
 
-/** MG-02: bukti ukur opsional. ID berkas dari klien, unggah ulang = satu berkas. */
+/** MG-02, K3: bukti wajib bila hasil ukur berbeda dari harian. ID berkas dari klien, unggah ulang = satu berkas. */
 export async function uploadEvidence(
   data: FormData,
 ): Promise<{ status: "ok" | "error"; message: string }> {

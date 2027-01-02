@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, fieldClass, FormMessage } from "@/components/ui/form-field";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useUnsavedGuard } from "@/shared/unsaved";
 import { type DocumentResult, saveDocumentSettings } from "../actions";
 import {
   type DocumentKind,
@@ -46,10 +47,15 @@ export function SettingsForm({
 }) {
   const hydrated = useHydrated();
   const [value, setValue] = useState(initial);
+  const [saved, setSaved] = useState(initial);
   const [files, setFiles] = useState<Partial<Record<LogoKey, File>>>({});
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DocumentResult | null>(null);
+  useUnsavedGuard(
+    Object.values(files).some(Boolean) ||
+      JSON.stringify(value) !== JSON.stringify(saved),
+  );
   const errors = result?.errors ?? {};
   const change = (patch: Partial<DocumentSettings>) => {
     setValue((v) => ({ ...v, ...patch }));
@@ -84,6 +90,7 @@ export function SettingsForm({
       setResult(res);
       if (res.saved) {
         setValue(res.saved);
+        setSaved(res.saved);
         setFiles({});
       }
     } catch {

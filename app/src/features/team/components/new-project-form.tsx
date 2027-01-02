@@ -16,7 +16,12 @@ export function NewProjectForm() {
   const v = state.values ?? {};
   const e = state.errors ?? {};
   return (
-    <form action={action} noValidate className="flex flex-col gap-4">
+    <form
+      action={action}
+      data-gagal-simpan={state.status === "error" || undefined}
+      noValidate
+      className="flex flex-col gap-4"
+    >
       <FormMessage status={state.status}>{state.message}</FormMessage>
       <Field
         id="project-code"

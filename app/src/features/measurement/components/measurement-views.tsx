@@ -450,6 +450,9 @@ export async function WeekView({
             Disahkan {shown.approvedBy ?? "—"}{" "}
             {formatEventTime(shown.approvedAt, timezone)}. Hasil ukur diisi{" "}
             {shown.measuredBy ?? "—"}.{" "}
+            {shown.selfReason
+              ? `Diisi dan disahkan orang yang sama: ${shown.selfReason}. `
+              : null}
             <Link
               href={`${href}/rekap${shown.inUse ? "" : `?versi=${shown.versionNo}`}`}
               className="font-medium text-primary underline underline-offset-4 pointer-coarse:py-3.5"

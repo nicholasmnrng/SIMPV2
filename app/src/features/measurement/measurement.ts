@@ -314,6 +314,9 @@ export interface WeekVersion {
   draftVersion: number;
   reason: string | null;
   measuredBy: string | null;
+  /** Hasil ukurnya terakhir disimpan oleh pengguna ini (K1). */
+  measuredByMe: boolean;
+  selfReason: string | null;
   approvedAt: string | null;
   approvedBy: string | null;
 }
@@ -372,7 +375,7 @@ export async function loadWeek(
       w.week > weekNo && w.contractVersionId ? [w.contractVersionId] : [],
     ),
   ]);
-  const [loadedRows, reports, period] = await Promise.all([
+  const [loadedRows, reports, period, auth] = await Promise.all([
     Promise.all(
       [...rowIds].map(async (id) => ({
         id,
@@ -393,11 +396,12 @@ export async function loadWeek(
     supabase
       .from("measurement_periods")
       .select(
-        "active_approval_id, versions:measurement_approvals!measurement_approvals_period_id_project_id_fkey(id, version_no, draft_version, revision_reason, measured_name, approved_at, approved_name)",
+        "active_approval_id, versions:measurement_approvals!measurement_approvals_period_id_project_id_fkey(id, version_no, draft_version, revision_reason, self_approval_reason, measured_by, measured_name, approved_at, approved_name)",
       )
       .eq("project_id", contract.project.id)
       .eq("week_no", weekNo)
       .maybeSingle(),
+    supabase.auth.getUser(),
   ]);
   if (reports.error || period.error) {
     console.error("measurement.week", reports.error?.code, period.error?.code);
@@ -451,6 +455,9 @@ export async function loadWeek(
       draftVersion: v.draft_version,
       reason: v.revision_reason,
       measuredBy: v.measured_name,
+      measuredByMe:
+        v.measured_by !== null && v.measured_by === auth.data.user?.id,
+      selfReason: v.self_approval_reason,
       approvedAt: v.approved_at,
       approvedBy: v.approved_name,
     }))

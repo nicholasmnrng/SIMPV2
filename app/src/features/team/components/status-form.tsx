@@ -29,7 +29,12 @@ export function StatusForm({
   );
   const e = state.errors ?? {};
   return (
-    <form action={action} noValidate className="flex flex-col gap-3">
+    <form
+      action={action}
+      data-gagal-simpan={state.status === "error" || undefined}
+      noValidate
+      className="flex flex-col gap-3"
+    >
       <FormMessage status={state.status}>{state.message}</FormMessage>
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="currentStatus" value={status} />

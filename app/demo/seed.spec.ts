@@ -639,6 +639,9 @@ for (const week of WEEKS) {
       await shot(tl, "34-tl-hasil-ukur-selisih-dan-bukti");
     }
     if (week.no === 1) await shot(tl, "31-tl-hasil-ukur-minggu-1");
+    await tl
+      .getByLabel("Alasan mengesahkan sendiri")
+      .fill("Team Leader mengisi hasil ukur simulasi");
     await tl.getByRole("button", { name: "Sahkan Minggu" }).click();
     await expect(alertText(tl)).toContainText("Disahkan");
     if (week.no === 1) await shot(tl, "32-tl-minggu-1-disahkan");

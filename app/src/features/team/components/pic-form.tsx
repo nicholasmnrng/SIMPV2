@@ -73,7 +73,12 @@ export function PicForm({
   const label = hasPic ? "Ganti PIC" : "Tetapkan PIC";
 
   return (
-    <form action={action} noValidate className="flex flex-col gap-3">
+    <form
+      action={action}
+      data-gagal-simpan={state.status === "error" || undefined}
+      noValidate
+      className="flex flex-col gap-3"
+    >
       <FormMessage status={state.status}>{state.message}</FormMessage>
       {e.stale ? (
         <Button

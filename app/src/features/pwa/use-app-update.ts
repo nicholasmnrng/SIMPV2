@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { settleUnsaved } from "@/shared/unsaved";
+import { formEdited, settleUnsaved } from "@/shared/unsaved";
 
 const BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "lokal";
 /** Jarak pemeriksaan versi baru saat aplikasi dibuka kembali. */
@@ -14,18 +14,6 @@ function versionOf(worker: ServiceWorker): Promise<string> {
     worker.postMessage("VERSI", [channel.port2]);
   });
 }
-
-/** Formulir biasa yang sedang diisi (tanpa state React) ikut dilindungi. */
-const formEdited = () =>
-  [
-    ...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-      "form input:not([type=hidden]), form textarea",
-    ),
-  ].some((f) =>
-    f instanceof HTMLInputElement && ["checkbox", "radio"].includes(f.type)
-      ? f.checked !== f.defaultChecked
-      : f.value !== f.defaultValue,
-  );
 
 export type UpdateState = "tidak-ada" | "tersedia" | "tertahan" | "memasang";
 
@@ -92,7 +80,7 @@ export function useAppUpdate() {
 
   const apply = useCallback(async () => {
     setState("memasang");
-    if (!(await settleUnsaved("muat-ulang")) || formEdited()) {
+    if (!(await settleUnsaved("muat-ulang")) || formEdited(true)) {
       setState("tertahan");
       return;
     }

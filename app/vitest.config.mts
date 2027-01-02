@@ -8,7 +8,12 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
-    // Tes database (*.db.test.ts) berjalan lewat npm run test:db.
-    exclude: ["e2e/**", "node_modules/**", "src/**/*.db.test.ts"],
+    // Tes database berjalan lewat npm run test:db dan npm run test:recovery.
+    exclude: [
+      "e2e/**",
+      "node_modules/**",
+      "src/**/*.db.test.ts",
+      "src/**/*.recovery.test.ts",
+    ],
   },
 });

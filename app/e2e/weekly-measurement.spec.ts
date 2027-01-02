@@ -11,6 +11,7 @@ import {
   prepareActivation,
   removeProjectFiles,
   runTag,
+  SELF_REASON,
   serviceClient,
   signedInClient,
   TEST_PASSWORD,
@@ -21,6 +22,7 @@ import { shotDir } from "./shots";
 /** T08: hasil ukur mingguan, alokasi bulan dan koreksi (U06, U07, MG-01–MG-04). */
 loadEnvConfig(process.cwd());
 const SHOT_DIR = shotDir("T08");
+const POLICY_DIR = shotDir("T15");
 const tag = runTag();
 const mail = (who: string) => `${who}.${tag.toLowerCase()}@uji.simp.local`;
 const CODE = `E2E-U-${tag}`;
@@ -118,6 +120,7 @@ async function sealWeek(week: number, daily: string | null) {
     p_approval: data.approval_id,
     p_expected_version: data.draft_version,
     p_operation_id: randomUUID(),
+    p_self_reason: SELF_REASON,
   });
   if (done.error) throw new Error(done.error.message);
 }
@@ -257,10 +260,35 @@ test("U06: isi dengan keyboard, alasan selisih wajib, draf bertahan, lalu disahk
   await expect(measured(tl, "Pemasangan pipa")).toHaveValue("390");
   await tl.screenshot({ path: `${SHOT_DIR}/hasil-ukur-1366.png` });
 
+  // K3 dan K1: selisih berbukti, lalu alasan karena pengisi = pengesah.
+  await tl.getByRole("button", { name: "Sahkan Minggu" }).click();
+  await expect(actions(tl).getByRole("alert")).toContainText(
+    "Lampirkan bukti ukur",
+  );
+  await tl.getByLabel("Lampirkan berkas").setInputFiles({
+    name: "ukur-bersama.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 uji"),
+  });
+  await expect(
+    tl.getByRole("link", { name: "ukur-bersama.pdf" }),
+  ).toBeVisible();
+  // Tetap tertulis wajib setelah satu berkas terlampir.
+  await expect(tl.getByText("(wajib karena ada selisih)")).toBeVisible();
+  await tl.getByRole("button", { name: "Sahkan Minggu" }).click();
+  await expect(
+    tl.getByText("Alasan mengesahkan sendiri wajib diisi."),
+  ).toBeVisible();
+  await tl.screenshot({
+    path: `${POLICY_DIR}/mingguan-alasan-sendiri-1366.png`,
+    fullPage: true,
+  });
+  await tl.getByLabel("Alasan mengesahkan sendiri").fill(SELF_REASON);
   await tl.getByRole("button", { name: "Sahkan Minggu" }).click();
   await expect(tl.getByRole("status")).toContainText(
     "Disahkan Rina Team Leader",
   );
+  await expect(tl.getByRole("status")).toContainText(SELF_REASON);
   await expect(actions(tl)).toHaveCount(0);
   const pipa = tl.getByRole("row", { name: /Pemasangan pipa/ });
   await expect(pipa).toContainText("400");
@@ -332,6 +360,7 @@ test("U07: pembagian dua bulan harus tepat; bukti ukur dilampirkan dari HP", asy
       fullPage: true,
     });
   }
+  await tl.getByLabel("Alasan mengesahkan sendiri").fill(SELF_REASON);
   await tl.getByRole("button", { name: "Sahkan Minggu" }).click();
   await expect(tl.getByRole("status")).toContainText("Disahkan");
   await expect(
@@ -361,6 +390,7 @@ test("MG-04: koreksi harian menandai minggu, versi aktif bertahan sampai koreksi
   await tl.goto(WEEKS);
   await expect(weekRow(tl, 1)).toContainText("Koreksi belum disahkan");
   await weekRow(tl, 1).getByRole("link").click();
+  await tl.getByLabel("Alasan mengesahkan sendiri").fill(SELF_REASON);
   await tl.getByRole("button", { name: "Sahkan Minggu" }).click();
   await expect(tl.getByRole("status")).toContainText("Disahkan");
   await tl.getByRole("link", { name: "Versi 1", exact: true }).click();
